@@ -19,15 +19,14 @@ the harness conventions. There is no server, no account, no telemetry.
 
 ## Install
 
-### Option A — plugin install (recommended)
+### Option A — load the plugin (recommended)
 
 ```bash
-git clone git@github.com:Takramer/isomorph.git
-claude plugin install ./isomorph
+git clone https://github.com/Takramer/isomorph.git
+claude --plugin-dir ./isomorph
 ```
 
-Restart your Claude Code session. `/isomorph` should now appear in the
-command list.
+`/isomorph` should now appear in the command list for that session.
 
 ### Option B — vendor the skill into one project
 
