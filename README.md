@@ -1,98 +1,93 @@
 # Isomorph
 
-**Prove two codebases do the same thing — or hand you the input where they don't.**
+**Check whether two codebases do the same thing, or get the exact input where they don't.**
 
-Isomorph takes two implementations of the same logic — different languages,
-different repos, different authors — and adversarially tries to make them
-disagree. It ends one of two ways:
+Isomorph takes two versions of the same logic (a Python original and its JavaScript port, say) and tries hard to make them disagree. Each function pair ends with one of three verdicts: `DIVERGENCE`, `NO DIVERGENCE FOUND`, or `UNVERIFIABLE`. It never says "equivalent".
 
-> **DIVERGENCE FOUND** — `computeRSI` disagrees when the input contains a NaN
-> gap ≥ period length. Python returns 50.0 (neutral seed); JS returns NaN and
-> poisons every downstream value. Minimal repro: 15-element array attached.
+**Who it is for:** anyone shipping a port, a rewrite, or the same rule written twice (mobile and backend, say), who wants an outside check that the two behave alike.
 
-> **NO DIVERGENCE FOUND** — 4 properties proven by exhaustive small-input
-> enumeration, 12 properties survived 50k adversarial inputs, 3 behaviors
-> UNVERIFIABLE (I/O boundary, listed below). Confidence: HIGH on pure
-> functions, NONE on the network layer.
+**What it is:** a Claude Code plugin, not a program. The repo holds no runtime code. It holds one skill (`skills/isomorph/SKILL.md`), the written instructions Claude follows, and one slash command (`/isomorph`) that starts it. Claude runs the pipeline in your own session and writes the test harnesses for each comparison as it goes.
 
-It never says "equivalent." It says exactly what was proven, how, and what
-remains unverified. `UNVERIFIABLE` is a first-class verdict.
+**Status:** v0. It has not yet passed its own blind benchmark ([docs/PLAN.md](docs/PLAN.md)). Do not trust a `NO DIVERGENCE FOUND` from v0 for anything with money on it. A `DIVERGENCE` comes with a repro you can run yourself.
 
-## Why
+## Try it
 
-AI made rewrites cheap. Python→Rust ports, monolith→service extractions,
-duplicated validation across mobile and backend, protocol reimplementations —
-all of them ship on the strength of golden tests that *both* authors wrote,
-which means both authors' blind spots are baked into the safety net. The
-question every migration team avoids asking out loud is *"do these actually
-behave the same?"* Isomorph is the adversarial third party whose only job is
-to answer it.
-
-## How it works
-
-A seven-stage pipeline, run by a frontier model inside your Claude Code
-session (your code never leaves your machine):
-
-1. **Ingest** — read both codebases, build an *alignment map* pairing
-   comparable functions by semantic role, not name. You confirm the map —
-   the one required human step.
-2. **Model** — write a shared behavioral contract per pair: domain, edge
-   cases, numeric semantics, statefulness. Contract disagreements are
-   findings before any code runs.
-3. **Synthesize properties** — decide, explicitly and in print, what "equal"
-   means per pair (exact, float-tolerance, order-insensitive…).
-4. **Harness** — generate a thin sandboxed differential runner per pair.
-5. **Adversarial search** — structured fuzz, coverage-guided mutation, and
-   **reasoned attacks**: the model reads both implementations' logic
-   differences and constructs inputs targeting each suspected divergence,
-   with a stated hypothesis per attack. The reasoned attacks are the point.
-6. **Triage + shrink** — every divergence gets input-shrunk to a minimal
-   repro, root-caused to a line pair, and severity-graded.
-7. **Report** — one artifact: divergences with repros, proven properties,
-   the UNVERIFIABLE boundary, and the alignment map used.
-
-Full detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Quick start
+Needs Claude Code with the most capable model you have, Python 3.10+, Node 20+ and Git. macOS or Linux.
 
 ```bash
-# as a Claude Code plugin (recommended)
-claude plugin install /path/to/isomorph   # see docs/INSTALL.md
+git clone https://github.com/Takramer/isomorph.git
+claude --plugin-dir ./isomorph        # loads the plugin for this session
+```
 
-# then, inside any Claude Code session:
+Then, inside the session:
+
+```
 /isomorph path/to/implA path/to/implB
 ```
 
-See [docs/INSTALL.md](docs/INSTALL.md) for setup and
-[docs/USAGE.md](docs/USAGE.md) for worked use cases.
+`--pairs a,b` limits the run to named function pairs; `--budget small|default|deep` sets how long the search runs. Both paths must be clean git trees: Isomorph compares commits, not unsaved edits.
+
+To keep it in one project instead, copy the skill:
+
+```bash
+cp -r isomorph/skills/isomorph your-project/.claude/skills/isomorph
+```
+
+More in [docs/INSTALL.md](docs/INSTALL.md) and [docs/USAGE.md](docs/USAGE.md).
+
+## What you get back
+
+Everything lands in `./isomorph-report/`: the function pairing it used, a contract per pair, the harnesses, the repros and a report. Two example verdicts, written to show the format (not from a real run):
+
+> **DIVERGENCE** — `computeRSI` disagrees when the input has a gap of missing values as long as the period. Python returns 50.0; JS returns NaN, which spreads to every later value. Minimal repro: a 15-element array.
+
+> **NO DIVERGENCE FOUND** — some properties proven by trying every small input, others survived a large adversarial search, and the I/O layer marked `UNVERIFIABLE`, with the reason.
+
+Every claim must trace to a logged run, an enumeration, or a quoted source line. What it could not check, it says it could not check.
+
+## How it works
+
+```mermaid
+flowchart TD
+  A[1. Ingest: pair functions by role, not name] --> G{You confirm the pairing}
+  G --> B[2. Contracts: edge cases, number handling, errors]
+  B --> C[3. Properties: what 'equal' means per pair]
+  C --> D[4. Harness: a sandboxed runner per pair]
+  D --> E[5. Adversarial search: fuzzing plus reasoned attacks]
+  E --> F[6. Triage: shrink each divergence to a minimal repro]
+  F --> R[7. Report: divergences, proven properties, what stayed unverifiable]
+```
+
+1. **Ingest.** Read both trees and pair comparable functions by what they do. You confirm the pairing; this is the one step that needs a person.
+2. **Contracts.** Write down each side's input domain, edge cases and number handling. A mismatch here is a finding before any code runs.
+3. **Properties.** Decide, in writing, what "equal" means per pair: exact, within a float tolerance, order-insensitive.
+4. **Harness.** Generate a small runner per pair: no network, scratch folder, timeouts.
+5. **Adversarial search.** Random and coverage-guided inputs, plus attacks the model builds by reading where the two sides differ, each with a stated guess of what will break. The reasoned attacks are the point.
+6. **Triage.** Shrink each divergence to the smallest input that still shows it, trace it to a line on each side, grade how bad it is.
+7. **Report.** One file with the repros, the proven properties, and the list of what could not be checked.
+
+Full detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Why
+
+AI made rewrites cheap. Ports and service splits often ship on tests that both authors wrote, so both authors' blind spots sit inside the safety net. Isomorph is a third party whose only job is to ask whether the two actually behave the same.
 
 ## Scope (v1)
 
-- **Pure-ish deterministic logic only:** parsers, calculators, validators,
-  encoders, indicator math, pricing/tax rules. Concurrency, networked
-  services, and UI are honestly reported as UNVERIFIABLE, not guessed at.
-- **Language pairs:** Python ↔ JavaScript/TypeScript first; next pair chosen
-  by demand.
-- **Local-only:** all execution happens on your machine, in sandboxed
-  runners (no network, scratch cwd, timeouts). Nothing is uploaded anywhere.
+- **Deterministic logic only:** parsers, calculators, validators, encoders, indicator math, pricing and tax rules. Concurrency, network services and UI get `UNVERIFIABLE`, not a guess.
+- **Languages:** Python and JavaScript/TypeScript first.
+- **Local runs:** the harnesses run on your machine with no network access. Claude reads your code the same way it reads any file in a session.
 
-## Status
+## Repo layout
 
-**v0 — pre-benchmark.** The pipeline runs as a Claude Code skill; the tool
-has not yet passed its own Gate 1 blind benchmark (see
-[docs/PLAN.md](docs/PLAN.md)). Do not trust a NO-DIVERGENCE verdict from a
-v0 run for anything with money on it — DIVERGENCE findings, however, come
-with executable repros you can verify yourself.
-
-## Project docs
-
-| Doc | What |
+| Path | What it holds |
 |---|---|
-| [docs/INSTALL.md](docs/INSTALL.md) | Install and setup |
-| [docs/USAGE.md](docs/USAGE.md) | Use cases and a full walkthrough |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline internals, formats, sandboxing |
-| [docs/PLAN.md](docs/PLAN.md) | Execution plan, kill/continue gates, guardrails |
-| [CLAUDE.md](CLAUDE.md) | Rules for agents working in this repo |
+| `skills/isomorph/SKILL.md` | The pipeline: stages, file formats, sandbox rules, verdicts |
+| `commands/isomorph.md` | The `/isomorph` slash command |
+| `.claude-plugin/plugin.json` | Plugin manifest |
+| `docs/` | Install, usage, architecture, and the build plan with its pass/fail gates |
+| `eval/` | Placeholder for the planted-bug benchmark; empty for now |
+| `CLAUDE.md` | Rules for agents working in this repo |
 
 ## License
 
