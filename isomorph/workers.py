@@ -51,11 +51,33 @@ def network_isolation() -> str:
     return _NET_LEVEL
 
 
+_NODE_VER: tuple | None = None
+
+
+def node_version() -> tuple:
+    global _NODE_VER
+    if _NODE_VER is None:
+        _NODE_VER = (0, 0, 0)
+        node = shutil.which("node")
+        if node:
+            try:
+                out = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=10).stdout
+                _NODE_VER = tuple(int(x) for x in out.strip().lstrip("v").split(".")[:3])
+            except (OSError, subprocess.SubprocessError, ValueError):
+                pass
+    return _NODE_VER
+
+
+def node_strips_types() -> bool:
+    """Node >= 22.6 can run .ts directly (erasable syntax only) with --experimental-strip-types."""
+    return node_version() >= (22, 6, 0)
+
+
 def lang_of(module: str, declared: str | None = None) -> str:
     if declared:
         return {"py": "python", "python3": "python", "js": "node", "javascript": "node", "ts": "node",
                 "typescript": "node"}.get(declared, declared)
-    if module.endswith((".js", ".mjs", ".cjs")):
+    if module.endswith((".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")):
         return "node"
     return "python"
 
@@ -90,7 +112,10 @@ class Worker:
             cmd = [exe, "-I", "-B", PY_WORKER]
         elif self.lang == "node":
             exe = self.side.get("node") or shutil.which("node") or "node"
-            cmd = [exe, f"--max-old-space-size={self.mem_mb}", "--stack-size=984", NODE_WORKER]
+            cmd = [exe, f"--max-old-space-size={self.mem_mb}", "--stack-size=984"]
+            if self.side["module"].endswith((".ts", ".mts", ".cts")) and node_version() < (23, 6, 0):
+                cmd += ["--experimental-strip-types", "--disable-warning=ExperimentalWarning"]
+            cmd.append(NODE_WORKER)
         else:
             raise WorkerError(f"unsupported language {self.lang!r}")
         if network_isolation() == "namespace":

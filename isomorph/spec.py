@@ -77,11 +77,16 @@ def validate(spec: dict) -> list[str]:
         if lang not in ("python", "node"):
             errs.append(f"{side}.lang: unsupported {lang!r}")
         mod_path = os.path.join(root, s["module"])
-        looks_like_file = s["module"].endswith((".py", ".js", ".mjs", ".cjs")) or "/" in s["module"]
+        looks_like_file = s["module"].endswith((".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")) or "/" in s["module"]
         if looks_like_file and not os.path.exists(mod_path):
             errs.append(f"{side}.module: {mod_path} does not exist")
-        if s["module"].endswith((".ts", ".tsx")):
-            errs.append(f"{side}.module: TypeScript must be built to JS first (zero-dep engine)")
+        if s["module"].endswith(".tsx"):
+            errs.append(f"{side}.module: .tsx must be built to JS first")
+        elif s["module"].endswith((".ts", ".mts", ".cts")):
+            from .workers import node_strips_types
+
+            if not node_strips_types():
+                errs.append(f"{side}.module: running TypeScript directly needs Node >= 22.6; build it to JS first")
         args = s.get("args")
         if isinstance(args, dict) and "kwargs" in args and lang != "python":
             errs.append(f"{side}.args: kwargs only exist in python")
