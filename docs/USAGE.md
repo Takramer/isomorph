@@ -4,14 +4,27 @@
 
 ```
 /isomorph <pathA> <pathB> [--pairs name1,name2] [--budget small|default|deep]
+/isomorph --git <repo> <revA> <revB>          # refactor mode: two commits of one repo
 ```
 
 - `pathA`, `pathB` — roots of the two implementations (pinned checkouts;
   see INSTALL.md).
 - `--pairs` — restrict to specific aligned pairs after you've seen the map
   once.
-- `--budget` — how hard stage 5 searches. `small` for a smoke pass, `deep`
-  for pre-cutover sign-off.
+- `--budget` — how hard the search runs: `small` (200 cases + 5 attacks per
+  pair) for a smoke pass, `default` (2,000 + 20), `deep` (20,000 + 50) for
+  pre-cutover sign-off. Finite domains are always enumerated in full.
+
+Claude does the reading and reasoning; the bundled engine (`bin/isomorph`)
+does every execution. You can drive the engine yourself too — every stage
+is a command, and every command is deterministic for a seed:
+
+```bash
+bin/isomorph run specs/*.json --budget default     # probe, enumerate, fuzz, triage, report
+bin/isomorph attack specs/rsi.json --attacks attacks/round-1.jsonl
+bin/isomorph repro isomorph-report/repros/rsi-nan-vs-num-a433b92f.json
+bin/isomorph audit                                  # recompute every claim, replay every repro
+```
 
 Output lands in `./isomorph-report/`:
 
@@ -21,9 +34,11 @@ isomorph-report/
   report.json        # same content, machine-readable
   alignment-map.md   # the pairing that was used (you confirmed it)
   contracts/         # one behavioral contract per pair
-  harness/           # generated differential runners (inspectable, rerunnable)
+  specs/             # per pair: targets, input domain, adapters, equality predicate
+  attacks/           # the model's hypotheses and inputs (outcomes are engine-written)
+  runs/<pair>/       # the evidence: every case, cluster, attack outcome, enumeration
   repros/            # one runnable minimal repro per divergence
-  attack-log.jsonl   # every reasoned attack: hypothesis → outcome
+  audit.json         # every report claim recomputed from the logs
 ```
 
 ## Reading a verdict
@@ -31,18 +46,36 @@ isomorph-report/
 Three verdict classes appear in `REPORT.md`, per pair:
 
 - **DIVERGENCE** — inputs found where the implementations disagree under
-  the declared equality predicate. Comes with: minimal repro (runnable),
-  root-cause line pair, severity (`logic` / `numeric-noise` /
-  `runtime-semantics`), and a blast-radius estimate.
-- **NO DIVERGENCE FOUND** — graded, never absolute: which properties were
-  *proven* (exhaustive small-domain enumeration), which merely *survived*
-  N adversarial inputs, and the search budget spent.
-- **UNVERIFIABLE** — and why: I/O boundary, nondeterminism, state we
-  couldn't isolate, no plausible alignment. Silence is never a verdict.
+  the declared equality predicate, reproduced in fresh worker processes
+  every time. Comes with: the minimal input, both observed outcomes, a
+  runnable repro, which search strategies hit it, the observed boundary
+  (the exact values where the sides go from agreeing to splitting), the
+  input features that characterize the divergent region, and (model-asserted)
+  root-cause line pair, severity and blast radius.
+- **NO DIVERGENCE FOUND** — graded, never absolute: which domains were
+  *proven* by exhaustive enumeration, how many inputs and attacks the pair
+  *survived*, and how much float slack the tolerance leaves.
+- **UNVERIFIABLE** — and why: a side disagrees with itself
+  (nondeterminism, hidden state), nothing could execute, or nearly every
+  input errored on both sides. Hangs and crashes are listed as unverifiable
+  signals, never as divergences. Silence is never a verdict.
 
 **Trust rule:** DIVERGENCE findings are self-proving — run the repro.
 NO-DIVERGENCE verdicts are evidence, not proof; weigh them by the printed
 budget and property list.
+
+## After a run
+
+- **Make it permanent.** `bin/isomorph emit-tests --dest tests/isomorph`
+  writes each divergence as a pytest file and a `node:test` file, skipped
+  until you decide which side is right; then `--truth a` (or `b`) makes
+  both assert the correct behavior, so the wrong side's test fails until
+  it's fixed.
+- **Make it a CI alarm.** `bin/isomorph baseline --write isomorph-baseline.json`
+  once; then on every run `bin/isomorph drift --baseline isomorph-baseline.json --replay`.
+  It exits non-zero on a new divergence signature or weaker evidence; a
+  signature that stops appearing is reported as "not reproduced at this
+  budget", never as "fixed".
 
 ---
 
@@ -70,9 +103,9 @@ frontend TS (a trading engine and its browser backtester; a tax calculator
 on server and client; input validation on mobile and API). Each side evolves
 independently and drift is silent until it costs money.
 
-Run Isomorph in CI on a schedule against the two heads. The report diff *is*
-the drift alarm, and the alignment map only needs confirming when the
-surface changes.
+Run Isomorph in CI on a schedule against the two heads, with a committed
+baseline (`drift --baseline ... --replay`). The drift exit code *is* the
+alarm, and the alignment map only needs confirming when the surface changes.
 
 ### 3. Port-of-a-library due diligence
 
@@ -97,53 +130,58 @@ before anything even executes.
 
 ### 5. Refactor safety net within one language
 
-`pathA` and `pathB` can be two commits of the *same* repo — pre- and
-post-refactor. This is differential regression testing without writing a
+`/isomorph --git <repo> <before> <after>` pins two commits of the *same*
+repo into scratch worktrees — pre- and post-refactor. This is differential regression testing without writing a
 single test: "prove my refactor changed nothing observable, or show me the
 input where it did."
 
 ---
 
-## Worked example (condensed)
+## Worked example (real, reproducible)
 
-Comparing a Python TA engine against its JS port:
+`examples/ta/` holds a small Python indicator module and its JS port with
+the kind of bugs ports really ship. Run it yourself:
 
-```
-/isomorph /tmp/iso/py-engine /tmp/iso/js-engine
-```
-
-**Stage 1** proposes an alignment map:
-
-```
-rhengine/indicators.py::rsi        <-> src/engine/ta.js::relStrength   [HIGH]
-rhengine/indicators.py::atr        <-> src/engine/ta.js::atr           [HIGH]
-rhengine/sizing.py::position_size  <-> src/engine/risk.js::sizeFor     [MEDIUM — arg order differs]
+```bash
+bin/isomorph run examples/ta/specs/*.json --seed demo --out /tmp/iso-demo
 ```
 
-You confirm it (fixing the MEDIUM pair's arg mapping).
-
-**Stage 2** writes contracts and immediately flags one pre-execution
-finding: the Python `rsi` documents Wilder smoothing seeded with an SMA of
-the first `period` values; the JS reads as seeding with the first value
-alone. Suspected divergence, hypothesis logged.
-
-**Stage 5** confirms it with a reasoned attack — a 15-bar series constructed
-so the two seeds produce different smoothed paths — then fuzz finds a second,
-unhypothesized one: JS `Array.prototype.sort()` default comparator
-reordering ties lexicographically in the ranking step.
-
-**Stage 6** shrinks both to minimal repros; **stage 7** reports:
+About 4 seconds later (numbers below are from that exact command):
 
 ```
-PAIR rsi <-> relStrength           DIVERGENCE  severity=logic
-  repro: repros/rsi-seed-divergence.json (15 bars)
-  root cause: indicators.py:41 vs ta.js:88 (seed formula)
-PAIR position_size <-> sizeFor     NO DIVERGENCE FOUND
-  proven: 2 properties (exhaustive ≤4-element domains)
-  survived: 50,000 adversarial inputs, 61 reasoned attacks
-PAIR loadBars (I/O)                UNVERIFIABLE — network boundary
+  median                       DIVERGENCE  (2 root causes)
+  rsi                          DIVERGENCE  (1 root cause)
 ```
 
-You run `repros/rsi-seed-divergence.json` through the emitted harness
-yourself, watch the two numbers disagree, and now the fix conversation is
-about a line pair, not a feeling.
+`REPORT.md` excerpts:
+
+```
+### Divergence 1: `nan-vs-num` at `$[1]`
+- Input: {"closes": [1.0, 1.0], "period": 1}
+- A: [null, 100.0]
+- B: [null, NaN]
+- Reproduced: 2/2 fresh-worker reruns. Repro: repros/rsi-nan-vs-num-a433b92f.json
+- Hit by: enum ×90, edge ×2, mutation ×151, random ×35
+- Observed boundary $.closes[0]: splits at 1.0, agrees at 0.9999999999999999 (adjacent values)
+- Observed boundary $.period: splits at 1, agrees at 2 (adjacent values)
+- Region features: has_duplicates 188/188 divergent vs 335/1812 agreeing
+```
+
+The shrinker reduced a 30-bar series to two equal closes. The boundary map
+says the split needs *exactly* equal neighbors (one ULP either way agrees),
+and the feature table says every divergent case had a repeated value: a
+flat window. Python special-cases `avg_loss == 0` to 100; the port computes
+`0/0`. That one line pair is the whole fix conversation.
+
+The `median` pair shows two more classic port bugs, each shrunk to three
+elements or fewer: `[]` (Python raises, JS returns `undefined`) and
+`[0, 45, 5]` (JS's default `sort()` compares as strings, so the "median" is
+45).
+
+Add a reasoned attack and see it scored:
+
+```bash
+echo '{"pair":"rsi","hypothesis":"flat window: JS divides 0/0","input":{"closes":[5.0,5.0,5.0,5.0],"period":3},"predicted":{"diff_class":"nan-vs-num"}}' > /tmp/atk.jsonl
+bin/isomorph attack examples/ta/specs/rsi.json --attacks /tmp/atk.jsonl --out /tmp/iso-demo
+# {"id": "H01", "outcome": "split", "diff_class": "nan-vs-num", "right_reason": true, ...}
+```

@@ -95,8 +95,9 @@ class Pair:
         if use_cache and key in self._cache:
             return self._cache[key]
         wa, wb = wa or self.wa, wb or self.wb
-        ra = wa.call(specmod.build_payload(self.spec, self.side_a, value))
-        rb = wb.call(specmod.build_payload(self.spec, self.side_b, value))
+        wa.send(specmod.build_payload(self.spec, self.side_a, value))  # both sides run concurrently
+        wb.send(specmod.build_payload(self.spec, self.side_b, value))
+        ra, rb = wa.recv(), wb.recv()
         self.calls += 1
         oa, ob = self._decode(self.side_a, ra), self._decode(self.side_b, rb)
         v = self.pred.compare_outcomes(oa, ob, stats)

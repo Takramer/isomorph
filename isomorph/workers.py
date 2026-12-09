@@ -203,15 +203,20 @@ class Worker:
 
     # -------------------------------------------------------------- calls
 
-    def _roundtrip(self, msg: dict, timeout: float) -> dict | None:
+    def _send(self, msg: dict) -> bool:
         self._next += 1
         msg["id"] = self._next
+        self._pending = (msg["id"], time.monotonic())
         try:
             self._w.write(json.dumps(msg, separators=(",", ":"), ensure_ascii=True, allow_nan=False) + "\n")
             self._w.flush()
+            return True
         except (BrokenPipeError, OSError, ValueError):
-            return {"crash": True}
-        deadline = time.monotonic() + timeout
+            return False
+
+    def _recv(self, timeout: float) -> dict | None:
+        mid, t0 = self._pending
+        deadline = t0 + timeout
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -223,16 +228,25 @@ class Worker:
             if line is None:
                 return {"crash": True}
             r = json.loads(line)
-            if r.get("id") == msg["id"]:
+            if r.get("id") == mid:
                 return r
 
-    def call(self, payload: dict) -> dict:
-        """payload: {"args": [...encoded]} or {"ctor": [...], "ops": [...]}.
-        Returns a raw outcome: {"status": ok|err|timeout|crash, ...encoded}."""
+    def _roundtrip(self, msg: dict, timeout: float) -> dict | None:
+        if not self._send(msg):
+            return {"crash": True}
+        return self._recv(timeout)
+
+    def send(self, payload: dict) -> None:
+        """Start a call without waiting (lets both sides run concurrently)."""
         if not self.alive():
             self.start()
         self.calls += 1
-        r = self._roundtrip(dict(payload), self.timeout_s)
+        self._sent_ok = self._send(dict(payload))
+
+    def recv(self) -> dict:
+        """Finish the call started by send(). Returns a raw outcome:
+        {"status": ok|err|timeout|crash, ...encoded}."""
+        r = self._recv(self.timeout_s) if self._sent_ok else {"crash": True}
         if r is None:
             self.kill()
             return {"status": "timeout", "ms": int(self.timeout_s * 1000)}
@@ -250,6 +264,10 @@ class Worker:
         if "mutated" in r:
             out["mutated"] = r["mutated"]
         return out
+
+    def call(self, payload: dict) -> dict:
+        self.send(payload)
+        return self.recv()
 
     def close(self) -> None:
         self.kill()
