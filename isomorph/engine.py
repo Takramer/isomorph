@@ -170,6 +170,7 @@ class Pair:
         corpus: list = []
         both_err = 0
         timeouts = 0
+        uniq: set = set()
         i_global = log.next_index()
 
         def handle(value: Any, origin: str) -> None:
@@ -177,6 +178,7 @@ class Pair:
             if not schema.conforms(self.schema, value) and not self.user_gen:
                 return
             oa, ob, v = self.run(value, stats=self.stats)
+            uniq.add(digest(value))
             if oa["status"] == "err" and ob["status"] == "err":
                 both_err += 1
             if "timeout" in (oa["status"], ob["status"]):
@@ -229,7 +231,7 @@ class Pair:
                 progress(f"{self.name}: {j + 1 + counts['edge']}/{n} cases, {len(findings.items)} signatures")
         dt = time.monotonic() - t0
         total = sum(counts.values())
-        return {"cases": total, "by_origin": counts, "both_error": both_err, "timeouts": timeouts,
+        return {"cases": total, "unique": len(uniq), "by_origin": counts, "both_error": both_err, "timeouts": timeouts,
                 "seconds": round(dt, 3), "cases_per_sec": round(total / dt, 1) if dt else None,
                 "corpus": len(corpus), "novel_behaviors": len(novelty)}
 
@@ -384,8 +386,9 @@ class Pair:
 
     # ------------------------------------------------------------ enumeration
 
-    def enumerate_domain(self, name: str, cap: int, log: "CaseLog", findings: "Findings") -> dict:
-        dom = (self.spec.get("domains") or {}).get(name)
+    def enumerate_domain(self, name: str, cap: int, log: "CaseLog", findings: "Findings",
+                         dom: dict | None = None) -> dict:
+        dom = dom if dom is not None else (self.spec.get("domains") or {}).get(name)
         if dom is None:
             raise specmod.SpecError(f"no domain {name!r} in spec")
         size = schema.domain_size(dom, cap)
@@ -400,11 +403,13 @@ class Pair:
         for value in schema.enumerate_all(dom):
             h.update(codec.canonical_key(codec.encode(value)).encode())
             oa, ob, v = self.run(value, stats=self.stats)
-            if "timeout" in (oa["status"], ob["status"]) or "crash" in (oa["status"], ob["status"]):
-                nonterminal += 1
             sig = v.signature(self.name)
             log.write(i_global, f"enum:{name}", value, oa, ob, v, sig, full=not v.equal)
-            if v.equal:
+            if "timeout" in (oa["status"], ob["status"]) or "crash" in (oa["status"], ob["status"]):
+                nonterminal += 1  # wall-clock outcome: neither agreement nor divergence
+                if not v.equal:
+                    findings.observe(sig, v, value, oa, ob, f"enum:{name}", i_global)
+            elif v.equal:
                 equal += 1
             else:
                 diverged += 1

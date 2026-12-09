@@ -74,9 +74,14 @@ def pair_verdict(d: str) -> dict:
         verdict = "UNVERIFIABLE"
         p = probe["problems"][0]
         reasons.append(f"side {p['side'].upper()} disagrees with itself ({p['check']}): {p['detail']}")
+        # a split between two sides means nothing when one side can't agree with itself
+        for f in confirmed:
+            unver.append({**f, "status": "unverifiable",
+                          "reason": "pair is nondeterministic (probe failed); this split may be noise"})
+        confirmed = []
     elif confirmed:
         verdict = "DIVERGENCE"
-    elif not cases and not enums and not attacks:
+    elif not cases and not enums and not attacks and not confirmed:
         verdict = "UNVERIFIABLE"
         reasons.append("no executions logged for this pair")
     elif cases and both_err_rate >= VACUOUS_BOTH_ERROR and not any(e.get("status") == "proven" for e in enums.values()):
@@ -91,6 +96,10 @@ def pair_verdict(d: str) -> dict:
         warnings.append(f"{fuzz['timeouts']} fuzz cases hit the per-case timeout on at least one side")
     if untriaged:
         warnings.append(f"{len(untriaged)} divergence signatures not yet triaged (run `isomorph triage`)")
+    hangs = [f for f in unver if f.get("diff_class") in ("timeout", "crash")]
+    if hangs and verdict == "NO DIVERGENCE FOUND":
+        warnings.append(f"{len(hangs)} input class(es) made one side hang or crash; those inputs are UNVERIFIABLE, "
+                        "not covered by this verdict (see Unverifiable signals)")
     if not probe:
         warnings.append("self-consistency probe not run; nondeterminism is unchecked")
     return {"pair": name, "verdict": verdict, "reasons": reasons, "warnings": warnings, "summary": summary,
@@ -193,7 +202,7 @@ def _pair_json(p: dict) -> dict:
         "predicate": s.get("predicate"), "manifest": p["manifest"],
         "fuzz": s.get("fuzz"), "both_error_rate": p["both_error_rate"],
         "probe": {"self_consistent": (p["probe"] or {}).get("self_consistent"), "inputs": (p["probe"] or {}).get("inputs")},
-        "enumerations": {k: {kk: v.get(kk) for kk in ("status", "size", "equal", "diverged", "reason", "inputs_sha256")}
+        "enumerations": {k: {kk: v.get(kk) for kk in ("status", "size", "equal", "diverged", "nonterminal", "reason", "inputs_sha256")}
                          for k, v in p["enumerations"].items()},
         "divergences": [_finding_json(f, p["annotations"]) for f in p["confirmed"]],
         "unverifiable_findings": [{"sig": f["sig"], "diff_class": f["diff_class"], "reason": f.get("reason")}
@@ -328,17 +337,27 @@ def render_md(report: dict, pairs: list[dict]) -> str:
                               f"predicate (exhaustive; inputs sha256 `{e['inputs_sha256'][:12]}`)")
                 elif e.get("status") == "refused":
                     ev.append(f"- Domain `{name}`: enumeration refused — {e.get('reason')}")
+                elif e.get("status") == "incomplete":
+                    ev.append(f"- Domain `{name}`: **not proven** — {e.get('nonterminal', 0)} of {e.get('size')} inputs "
+                              f"hung or crashed on a side; {e.get('equal', 0)} agree, {e.get('diverged', 0)} diverge")
                 else:
-                    ev.append(f"- Domain `{name}`: {e.get('status')} ({e.get('diverged', 0)} of {e.get('size')} diverge)")
+                    ev.append(f"- Domain `{name}`: {e.get('diverged', 0)} of {e.get('size')} inputs diverge")
             fz = pj["fuzz"]
-            if fz:
+            if fz and fz.get("cases"):
                 bo = fz.get("by_origin", {})
-                ev.append(f"- **Searched:** {fz['cases']:,} cases ({', '.join(f'{k} {v:,}' for k, v in bo.items())}); "
-                          f"{fz.get('both_error', 0):,} errored on both sides; {fz.get('cases_per_sec') or '?'} cases/s")
+                uniq = fz.get("unique")
+                ev.append(f"- **Searched:** {fz['cases']:,} cases ({', '.join(f'{k} {v:,}' for k, v in bo.items())})"
+                          + (f", {uniq:,} distinct inputs" if uniq is not None else "")
+                          + f"; {fz.get('both_error', 0):,} errored on both sides")
             att = p["attacks"]
             if att:
-                held = sum(1 for a in att if a["outcome"] in ("held", "both_error"))
-                ev.append(f"- **Reasoned attacks:** {len(att)} run, {len(att) - held} split or errored, {held} held")
+                tally: dict = {}
+                for a in att:
+                    base = a["outcome"].split("+")[0]
+                    tally[base] = tally.get(base, 0) + 1
+                ood = sum(1 for a in att if "out_of_domain" in a["outcome"])
+                parts = ", ".join(f"{v} {k.replace('_', '-')}" for k, v in sorted(tally.items()))
+                ev.append(f"- **Reasoned attacks:** {len(att)} run: {parts}" + (f" ({ood} outside the input schema)" if ood else ""))
             ulp = pj.get("ulp") or {}
             tol = _ulp_tol(spec.get("predicate"))
             if ulp.get("compared_floats"):

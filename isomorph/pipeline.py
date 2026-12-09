@@ -9,7 +9,7 @@ import os
 import subprocess
 from typing import Any, Callable
 
-from . import codec
+from . import codec, schema
 from . import spec as specmod
 from .engine import (BUDGETS, CaseLog, FeatureTable, Findings, Pair, _enc_outcome, digest, load_json,
                      save_json)
@@ -93,9 +93,18 @@ class Session:
 
     def fuzz(self, budget: str | None, cases: int | None) -> dict:
         n = cases if cases else BUDGETS.get(budget or "default", 2000)
+        size = None if self.pair.user_gen else schema.domain_size(self.spec["input"], cap=n)
+        if size is not None and size <= n:
+            # the whole declared input space fits in the budget: enumerate it instead of sampling
+            self.log(f"{self.pair.name}: input domain has {size} values <= budget {n}; enumerating all of it")
+            self.enumerate("input", n, dom=self.spec["input"])
+            self.summary.setdefault("fuzz", {"cases": 0, "by_origin": {}, "both_error": 0, "timeouts": 0})
+            self.summary["fuzz"]["note"] = "input domain enumerated exhaustively instead of sampled"
+            return self.summary["fuzz"]
         r = self.pair.fuzz(n, self.cases, self.findings, self.features, progress=self.log)
         prev = self.summary.get("fuzz")
         if prev:  # accumulate across invocations
+            r.pop("unique", None)  # distinct-input count is per invocation; can't be summed
             for k in ("cases", "both_error", "timeouts"):
                 r[k] = r.get(k, 0) + prev.get(k, 0)
             for k, v in prev.get("by_origin", {}).items():
@@ -105,8 +114,8 @@ class Session:
         self.summary["fuzz"] = r
         return r
 
-    def enumerate(self, domain: str, cap: int) -> dict:
-        r = self.pair.enumerate_domain(domain, cap, self.cases, self.findings)
+    def enumerate(self, domain: str, cap: int, dom: dict | None = None) -> dict:
+        r = self.pair.enumerate_domain(domain, cap, self.cases, self.findings, dom=dom)
         save_json(os.path.join(self.dir, f"enum-{domain}.json"), r)
         self.summary.setdefault("enumerations", {})[domain] = {k: r.get(k) for k in
                                                                ("status", "size", "equal", "diverged", "reason")}
@@ -158,7 +167,8 @@ class Session:
             rc = self.pair.recheck(shrunk, sig, timeout_class)
             if timeout_class:
                 status = "unverifiable"
-                reason = f"one side {it['diff_class']}s; wall-clock outcomes are never counted as divergence"
+                what = "timed out" if it["diff_class"] == "timeout" else "crashed"
+                reason = f"one side {what} (rechecked at 2x timeout); wall-clock outcomes are never counted as divergence"
             elif rc["status"] == "confirmed":
                 status, reason = "confirmed", None
             elif rc["status"] == "flaky":

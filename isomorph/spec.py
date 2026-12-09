@@ -215,11 +215,11 @@ def manifest(spec: dict) -> dict:
 
     engine_dir = os.path.dirname(os.path.abspath(__file__))
     eng = hashlib.sha256()
-    for root, _, files in sorted(os.walk(engine_dir)):
-        for fn in sorted(files):
-            if fn.endswith((".py", ".mjs")):
-                with open(os.path.join(root, fn), "rb") as f:
-                    eng.update(fn.encode() + f.read())
+    # only modules that change what gets executed or how it is compared
+    for rel in ("codec.py", "predicates.py", "schema.py", "prng.py", "engine.py", "spec.py", "workers.py",
+                "workers/py_worker.py", "workers/node_worker.mjs"):
+        with open(os.path.join(engine_dir, rel), "rb") as f:
+            eng.update(rel.encode() + f.read())
     out = {"engine_version": __version__, "engine_sha": eng.hexdigest()[:16],
            "spec_sha": file_sha(spec["_path"]) if spec.get("_path") else None}
     for which in ("a", "b"):
