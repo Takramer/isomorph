@@ -1,0 +1,12 @@
+{
+ "id": "combining-marks-kept",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Port forgot to drop combining marks after NFKD, so accents become separators ('re-sume').",
+ "replace": [
+  {
+   "old": "title.normalize(\"NFKD\").replace(/\\p{M}/gu, \"\")",
+   "new": "title.normalize(\"NFKD\")"
+  }
+ ]
+}

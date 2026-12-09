@@ -1,0 +1,12 @@
+{
+ "id": "leading-zero-major",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Major version regex loosened to [0-9]+, so '01.2.3' parses instead of being rejected.",
+ "replace": [
+  {
+   "old": "\"^(0|[1-9][0-9]*)\\\\.",
+   "new": "\"^([0-9]+)\\\\."
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "id": "odd-check-negative",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Tie-to-even parity test q % 2 === 1 is false for negative odd q in JS (-1 % 2 === -1).",
+ "replace": [
+  {
+   "old": "Math.abs(q % 2) === 1",
+   "new": "q % 2 === 1"
+  }
+ ]
+}

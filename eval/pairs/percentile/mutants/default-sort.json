@@ -1,0 +1,12 @@
+{
+ "id": "default-sort",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Array.prototype.sort() without a comparator sorts numbers as strings.",
+ "replace": [
+  {
+   "old": "[...xs].sort((a, b) => a - b)",
+   "new": "[...xs].sort()"
+  }
+ ]
+}

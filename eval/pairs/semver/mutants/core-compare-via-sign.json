@@ -1,0 +1,12 @@
+{
+ "id": "core-compare-via-sign",
+ "side": "b",
+ "kind": "equivalent",
+ "description": "Refactor: core components compared with Math.sign(a - b); exact for integers below 2^53.",
+ "replace": [
+  {
+   "old": "    if (coreA[i] !== coreB[i]) return cmp(coreA[i], coreB[i]);",
+   "new": "    const d = coreA[i] - coreB[i];\n    if (d !== 0) return Math.sign(d);"
+  }
+ ]
+}

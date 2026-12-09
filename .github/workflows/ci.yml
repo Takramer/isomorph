@@ -22,4 +22,6 @@ jobs:
       - run: pip install pytest
       - run: bin/isomorph doctor
       - run: bin/isomorph selftest
-      - run: python -m pytest tests -q
+      - run: python -m pytest tests eval -q
+      - name: Seeded-mutation benchmark (Gate 2)
+        run: bin/isomorph eval --budget small --min-recall 0.8 --strict

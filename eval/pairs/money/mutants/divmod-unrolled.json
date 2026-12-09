@@ -1,0 +1,12 @@
+{
+ "id": "divmod-unrolled",
+ "side": "a",
+ "kind": "equivalent",
+ "description": "Refactor of the reference: divmod replaced by floor division and explicit remainder.",
+ "replace": [
+  {
+   "old": "    q, r = divmod(n, d)  # floor division: 0 <= r < d",
+   "new": "    q = n // d\n    r = n - q * d"
+  }
+ ]
+}

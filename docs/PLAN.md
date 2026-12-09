@@ -196,3 +196,49 @@ what broke" + the OSS issue drafts). **Drafts only.**
 3. Name check: "Isomorph" — gut reaction?
 4. Time-box: Gates 1–2 are ~4 weeks part-time. Given runway, this runs behind
    P1/P2, not instead of them — confirm that ordering.
+
+---
+
+## Results
+
+Metrics or it didn't happen. Each entry: date, engine commit, what was run, numbers.
+
+### 2026-12-09 — Phases 1, 2 (engine half) and 4 built; Gate 2 measured (engine only)
+
+**Built.** The deterministic engine (`isomorph/`): sandboxed persistent Python/Node
+workers, cross-language codec, schema DSL with seeded generation, enumeration,
+mutation and shrinking, predicates with ULP accounting and divergence
+signatures, fresh-worker recheck, boundary maps, attack execution with
+right-reason scoring, log-grounded report and `audit`, `emit-tests`,
+`baseline`/`drift`. The skill now drives the engine; the model never writes an
+outcome. An independent code review found 12 verdict/determinism/sandbox bugs;
+all fixed with regression tests.
+
+**Gate 2 (seeded mutations), engine only, no model.** 5 dual-implementation
+pairs (semver, money, slug, lru, percentile), 20 behavioral + 4 equivalent
+mutants, 5 baselines, seed `isomorph-eval`. A mutant counts as detected only if
+its shrunk repro is confirmed in fresh workers **and** agrees on the unmutated
+pair.
+
+| budget | recall | false positives | median cases to first detection |
+|---|---|---|---|
+| small (200) | 18/20 = 90% | 0 / 9 | 47 |
+| default (2,000) | 19/20 = 95% | 0 / 9 | 47 |
+| deep (20,000) | measuring (rerun after the ramp fix) | | |
+
+Target was ≥ 85% recall with no false-positive floods: **met by the engine
+alone.** Caveat, stated plainly: the mutants were written by the same
+session that built the engine (blind to its internals, but not independent
+people), so this is weaker evidence than Gate 2's "5 OSS pairs" intent.
+
+**Moat signal.** The one mutant missed at every budget
+(`semver/leading-zero-major`, the port accepts `01.2.3`) needs an input that is
+a complete valid version except for one character. Structured search can't
+reach it; a reader of the grammar tries it first. That is the shape of bug the
+reasoned-attack stage exists for. Measuring the attack stage on the same suite
+needs a model in the loop: next step.
+
+**Not yet run:** Gate 1 (blind benchmark on pinned pre-audit
+AgentTradingLogic/nydex commits) still needs Thomas's approval (open question
+1) and the commits. Gate 3 (strangers' repos) and Gate 4 (distribution) not
+started.

@@ -216,6 +216,7 @@ class Pair:
             counts["edge"] += 1
         # 2) random + 3) novelty-guided mutation, interleaved 2:1
         remaining = max(0, n - counts["edge"])
+        n_random = remaining - remaining // 3  # every 3rd slot goes to mutation; ramp sizes over the random share
         ri = mi = 0
         for j in range(remaining):
             if corpus and j % 3 == 2:
@@ -228,7 +229,7 @@ class Pair:
                 counts["mutation"] += 1
                 mi += 1
             else:
-                handle(self.gen_random(ri, remaining), "random")
+                handle(self.gen_random(ri, n_random), "random")
                 counts["random"] += 1
                 ri += 1
             if progress and (j + 1) % 1000 == 0:

@@ -1,0 +1,12 @@
+{
+ "id": "resize-state-before-validate",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "resize() assigns capacity before validating, so a rejected resize(0) still corrupts state.",
+ "replace": [
+  {
+   "old": "    if (capacity < 1) throw new RangeError(\"capacity must be >= 1\");\n    this.capacity = capacity;\n    const evicted",
+   "new": "    this.capacity = capacity;\n    if (capacity < 1) throw new RangeError(\"capacity must be >= 1\");\n    const evicted"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "id": "nan-data-unchecked",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Port dropped the NaN-in-data check; NaN poisons the comparator sort instead of raising.",
+ "replace": [
+  {
+   "old": "  if (xs.some((x) => Number.isNaN(x))) throw new RangeError(\"NaN in data\");\n",
+   "new": ""
+  }
+ ]
+}

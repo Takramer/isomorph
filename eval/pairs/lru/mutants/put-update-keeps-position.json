@@ -1,0 +1,12 @@
+{
+ "id": "put-update-keeps-position",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "put() on an existing key relies on Map.set, which keeps the old insertion position (no recency refresh).",
+ "replace": [
+  {
+   "old": "    if (this.map.has(key)) this.map.delete(key);\n",
+   "new": ""
+  }
+ ]
+}

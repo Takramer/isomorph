@@ -1,0 +1,1505 @@
+{
+ "benchmark": "isomorph seeded-mutation suite (Gate 2)",
+ "engine_version": "0.2.0",
+ "engine_sha": "c8e11657cf8f829c",
+ "budget": "deep",
+ "cases_per_fuzz": 20000,
+ "seed": "isomorph-eval",
+ "pairs": [
+  "lru",
+  "money",
+  "percentile",
+  "semver",
+  "slug"
+ ],
+ "totals": {
+  "behavioral": 20,
+  "detected": 18,
+  "recall": 0.9,
+  "equivalent": 4,
+  "baselines": 5,
+  "false_positives": 0,
+  "false_positive_variants": [],
+  "precision": 1.0,
+  "missed": [
+   "semver/leading-zero-major",
+   "slug/utf16-length-limit"
+  ],
+  "unattributed_findings": 0,
+  "errors": 0,
+  "errored": [],
+  "median_cases_to_first_detection": 47,
+  "baselines_clean": true
+ },
+ "results": [
+  {
+   "pair": "lru",
+   "variant": "baseline",
+   "kind": "baseline",
+   "side": null,
+   "description": "unmutated pair",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "lru",
+   "variant": "get-no-refresh",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "get() returns the value without moving the key to most-recent.",
+   "confirmed": 4,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "75d204e7a701",
+     "status": "confirmed",
+     "diff_class": "order",
+     "path": "$[10]",
+     "first_case": 47,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "ctor": [
+       4
+      ],
+      "ops": [
+       [
+        "put",
+        [
+         4,
+         4
+        ]
+       ],
+       [
+        "put",
+        [
+         5,
+         0
+        ]
+       ],
+       [
+        "get",
+        [
+         4
+        ]
+       ],
+       [
+        "keys",
+        []
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "9a30b6416d7c",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$[10][0]",
+     "first_case": 385,
+     "first_origin": "random",
+     "shrunk_input": {
+      "ctor": [
+       1
+      ],
+      "ops": [
+       [
+        "resize",
+        [
+         2
+        ]
+       ],
+       [
+        "put",
+        [
+         4,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         3,
+         1
+        ]
+       ],
+       [
+        "get",
+        [
+         4
+        ]
+       ],
+       [
+        "resize",
+        [
+         1
+        ]
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "3c17aa08155c",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$[8]",
+     "first_case": 400,
+     "first_origin": "random",
+     "shrunk_input": {
+      "ctor": [
+       2
+      ],
+      "ops": [
+       [
+        "put",
+        [
+         0,
+         3
+        ]
+       ],
+       [
+        "put",
+        [
+         2,
+         0
+        ]
+       ],
+       [
+        "get",
+        [
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         3,
+         0
+        ]
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "def0e12476c8",
+     "status": "confirmed",
+     "diff_class": "order",
+     "path": "$",
+     "first_case": 3536,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "ctor": [
+       2
+      ],
+      "ops": [
+       [
+        "put",
+        [
+         2,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        "get",
+        [
+         2
+        ]
+       ],
+       [
+        "put",
+        [
+         0,
+         5
+        ]
+       ],
+       [
+        "put",
+        [
+         5,
+         0
+        ]
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 48,
+    "origin": "mutation",
+    "diff_class": "order",
+    "path": "$[10]",
+    "sig": "75d204e7a701"
+   }
+  },
+  {
+   "pair": "lru",
+   "variant": "get-single-lookup",
+   "kind": "equivalent",
+   "side": "b",
+   "description": "Refactor: get() does one Map.get and tests for undefined; values are never undefined in this domain.",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "lru",
+   "variant": "miss-returns-undefined",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "get() on a miss returns undefined (Map.get) where the reference returns None/null.",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "3ecfae69d912",
+     "status": "confirmed",
+     "diff_class": "type",
+     "path": "$[0]",
+     "first_case": 1,
+     "first_origin": "edge",
+     "shrunk_input": {
+      "ctor": [
+       4
+      ],
+      "ops": [
+       [
+        "get",
+        [
+         0
+        ]
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 2,
+    "origin": "edge",
+    "diff_class": "type",
+    "path": "$[0]",
+    "sig": "3ecfae69d912"
+   }
+  },
+  {
+   "pair": "lru",
+   "variant": "put-update-keeps-position",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "put() on an existing key relies on Map.set, which keeps the old insertion position (no recency refresh).",
+   "confirmed": 4,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "75d204e7a701",
+     "status": "confirmed",
+     "diff_class": "order",
+     "path": "$[10]",
+     "first_case": 47,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "ctor": [
+       4
+      ],
+      "ops": [
+       [
+        "put",
+        [
+         5,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         0,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         5,
+         0
+        ]
+       ],
+       [
+        "keys",
+        []
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "3c17aa08155c",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$[9]",
+     "first_case": 603,
+     "first_origin": "random",
+     "shrunk_input": {
+      "ctor": [
+       4
+      ],
+      "ops": [
+       [
+        "put",
+        [
+         4,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         3,
+         7
+        ]
+       ],
+       [
+        "resize",
+        [
+         2
+        ]
+       ],
+       [
+        "put",
+        [
+         4,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "9a30b6416d7c",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$[7][0]",
+     "first_case": 713,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "ctor": [
+       4
+      ],
+      "ops": [
+       [
+        "put",
+        [
+         5,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         4,
+         4
+        ]
+       ],
+       [
+        "put",
+        [
+         0,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         5,
+         0
+        ]
+       ],
+       [
+        "resize",
+        [
+         2
+        ]
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "def0e12476c8",
+     "status": "confirmed",
+     "diff_class": "order",
+     "path": "$",
+     "first_case": 3695,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "ctor": [
+       2
+      ],
+      "ops": [
+       [
+        "put",
+        [
+         1,
+         5
+        ]
+       ],
+       [
+        "put",
+        [
+         2,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         5,
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         0,
+         1
+        ]
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 48,
+    "origin": "mutation",
+    "diff_class": "order",
+    "path": "$[10]",
+    "sig": "75d204e7a701"
+   }
+  },
+  {
+   "pair": "lru",
+   "variant": "resize-state-before-validate",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "resize() assigns capacity before validating, so a rejected resize(0) still corrupts state.",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "5e194d5e0dc5",
+     "status": "confirmed",
+     "diff_class": "type",
+     "path": "$[4]",
+     "first_case": 7,
+     "first_origin": "random",
+     "shrunk_input": {
+      "ctor": [
+       2
+      ],
+      "ops": [
+       [
+        "resize",
+        [
+         0
+        ]
+       ],
+       [
+        "put",
+        [
+         5,
+         0
+        ]
+       ]
+      ]
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 8,
+    "origin": "random",
+    "diff_class": "type",
+    "path": "$[4]",
+    "sig": "5e194d5e0dc5"
+   }
+  },
+  {
+   "pair": "money",
+   "variant": "baseline",
+   "kind": "baseline",
+   "side": null,
+   "description": "unmutated pair",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "money",
+   "variant": "divmod-unrolled",
+   "kind": "equivalent",
+   "side": "a",
+   "description": "Refactor of the reference: divmod replaced by floor division and explicit remainder.",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "money",
+   "variant": "half-up-rounding",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "divRound rounds ties up (Math.round semantics) instead of ties-to-even.",
+   "confirmed": 2,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "24f6818ec0bd",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$.discount",
+     "first_case": 108,
+     "first_origin": "random",
+     "shrunk_input": {
+      "lines": [
+       [
+        42489,
+        10
+       ]
+      ],
+      "tax_bps": 0,
+      "discount_pct": 5,
+      "payers": 6
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "50af7a89ef21",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$.tax",
+     "first_case": 790,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "lines": [
+       [
+        42489,
+        10
+       ]
+      ],
+      "tax_bps": 2500,
+      "discount_pct": 0,
+      "payers": 6
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 109,
+    "origin": "random",
+    "diff_class": "value",
+    "path": "$.discount",
+    "sig": "24f6818ec0bd"
+   }
+  },
+  {
+   "pair": "money",
+   "variant": "js-remainder-sign",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Uses JS % directly (truncating remainder) instead of floor-mod; wrong for negative amounts.",
+   "confirmed": 2,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "50af7a89ef21",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$.tax",
+     "first_case": 4,
+     "first_origin": "edge",
+     "shrunk_input": {
+      "lines": [
+       [
+        -100,
+        47
+       ]
+      ],
+      "tax_bps": 211,
+      "discount_pct": 43,
+      "payers": 7
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "24f6818ec0bd",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$.discount",
+     "first_case": 50,
+     "first_origin": "random",
+     "shrunk_input": {
+      "lines": [
+       [
+        -8,
+        9
+       ]
+      ],
+      "tax_bps": 0,
+      "discount_pct": 8,
+      "payers": 2
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 5,
+    "origin": "edge",
+    "diff_class": "value",
+    "path": "$.tax",
+    "sig": "50af7a89ef21"
+   }
+  },
+  {
+   "pair": "money",
+   "variant": "leftover-cents-to-last",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Leftover cents of the split go to the last payers instead of the first.",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "291f64554beb",
+     "status": "confirmed",
+     "diff_class": "order",
+     "path": "$.shares",
+     "first_case": 1,
+     "first_origin": "edge",
+     "shrunk_input": {
+      "lines": [
+       [
+        89076,
+        42
+       ]
+      ],
+      "tax_bps": 0,
+      "discount_pct": 43,
+      "payers": 7
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 2,
+    "origin": "edge",
+    "diff_class": "order",
+    "path": "$.shares",
+    "sig": "291f64554beb"
+   }
+  },
+  {
+   "pair": "money",
+   "variant": "odd-check-negative",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Tie-to-even parity test q % 2 === 1 is false for negative odd q in JS (-1 % 2 === -1).",
+   "confirmed": 2,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "24f6818ec0bd",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$.discount",
+     "first_case": 1178,
+     "first_origin": "random",
+     "shrunk_input": {
+      "lines": [
+       [
+        -10,
+        45
+       ]
+      ],
+      "tax_bps": 3,
+      "discount_pct": 5,
+      "payers": 4
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "50af7a89ef21",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$.tax",
+     "first_case": 1895,
+     "first_origin": "random",
+     "shrunk_input": {
+      "lines": [
+       [
+        -9,
+        5
+       ]
+      ],
+      "tax_bps": 2500,
+      "discount_pct": 42,
+      "payers": 6
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 1179,
+    "origin": "random",
+    "diff_class": "value",
+    "path": "$.discount",
+    "sig": "24f6818ec0bd"
+   }
+  },
+  {
+   "pair": "percentile",
+   "variant": "baseline",
+   "kind": "baseline",
+   "side": null,
+   "description": "unmutated pair",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "percentile",
+   "variant": "clamp-as-ternary",
+   "kind": "equivalent",
+   "side": "b",
+   "description": "Refactor: Math.min clamp rewritten as a ternary.",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "percentile",
+   "variant": "default-sort",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Array.prototype.sort() without a comparator sorts numbers as strings.",
+   "confirmed": 6,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "663f651d293a",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$",
+     "first_case": 46,
+     "first_origin": "edge",
+     "shrunk_input": {
+      "xs": [
+       582171.0,
+       82385.0
+      ],
+      "p": 0.0
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "e9be7a3dccca",
+     "status": "confirmed",
+     "diff_class": "nan-vs-num",
+     "path": "$",
+     "first_case": 168,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "xs": [
+       -1.0,
+       {
+        "$float": "-inf"
+       },
+       -70282.0
+      ],
+      "p": 0.0
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "561897045955",
+     "status": "confirmed",
+     "diff_class": "nan-vs-num",
+     "path": "$",
+     "first_case": 195,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "xs": [
+       {
+        "$float": "-inf"
+       },
+       -70282.0
+      ],
+      "p": 1.0
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "75d0c4705f52",
+     "status": "confirmed",
+     "diff_class": "nan-vs-num",
+     "path": "$",
+     "first_case": 1311,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "xs": [
+       {
+        "$float": "-inf"
+       },
+       -70282.0
+      ],
+      "p": 100.0
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "c56402d27fd0",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$",
+     "first_case": 3015,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "xs": [
+       {
+        "$float": "-inf"
+       },
+       -70282.0,
+       -70282.0
+      ],
+      "p": 99.0
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "c8f33653ee59",
+     "status": "confirmed",
+     "diff_class": "nan-vs-num",
+     "path": "$",
+     "first_case": 10482,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "xs": [
+       -70282.0,
+       {
+        "$float": "inf"
+       },
+       {
+        "$float": "-inf"
+       }
+      ],
+      "p": 99.0
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 47,
+    "origin": "edge",
+    "diff_class": "value",
+    "path": "$",
+    "sig": "663f651d293a"
+   }
+  },
+  {
+   "pair": "percentile",
+   "variant": "nan-data-unchecked",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Port dropped the NaN-in-data check; NaN poisons the comparator sort instead of raising.",
+   "confirmed": 3,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "373034564a53",
+     "status": "confirmed",
+     "diff_class": "err-vs-val",
+     "path": "$",
+     "first_case": 23,
+     "first_origin": "edge",
+     "shrunk_input": {
+      "xs": [
+       {
+        "$float": "nan"
+       }
+      ],
+      "p": 0.0
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "df986aa5c4df",
+     "status": "confirmed",
+     "diff_class": "err-vs-val",
+     "path": "$",
+     "first_case": 1521,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "xs": [
+       {
+        "$float": "nan"
+       },
+       0.0,
+       0.0
+      ],
+      "p": 93.0
+     },
+     "baseline_replay": "agrees"
+    },
+    {
+     "sig": "afcc275b441e",
+     "status": "confirmed",
+     "diff_class": "err-vs-val",
+     "path": "$",
+     "first_case": 10818,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "xs": [
+       {
+        "$float": "inf"
+       },
+       0.0,
+       {
+        "$float": "nan"
+       }
+      ],
+      "p": 1.0
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 24,
+    "origin": "edge",
+    "diff_class": "err-vs-val",
+    "path": "$",
+    "sig": "373034564a53"
+   }
+  },
+  {
+   "pair": "percentile",
+   "variant": "nan-p-accepted",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Range check written as p < 0 || p > 100, which lets p = NaN through (returns NaN instead of throwing).",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "373034564a53",
+     "status": "confirmed",
+     "diff_class": "err-vs-val",
+     "path": "$",
+     "first_case": 249,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "xs": [
+       0.0
+      ],
+      "p": {
+       "$float": "nan"
+      }
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 250,
+    "origin": "mutation",
+    "diff_class": "err-vs-val",
+    "path": "$",
+    "sig": "373034564a53"
+   }
+  },
+  {
+   "pair": "percentile",
+   "variant": "sorts-input-in-place",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Sorts the caller's array in place (xs.sort) instead of a copy; return value unchanged.",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "bf57bab5786f",
+     "status": "confirmed",
+     "diff_class": "mutation",
+     "path": "$args",
+     "first_case": 46,
+     "first_origin": "edge",
+     "shrunk_input": {
+      "xs": [
+       1.0,
+       0.0
+      ],
+      "p": 0.0
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 47,
+    "origin": "edge",
+    "diff_class": "mutation",
+    "path": "$args",
+    "sig": "bf57bab5786f"
+   }
+  },
+  {
+   "pair": "semver",
+   "variant": "baseline",
+   "kind": "baseline",
+   "side": null,
+   "description": "unmutated pair",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {
+    "known_pairs": "proven"
+   },
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "semver",
+   "variant": "build-metadata-rejected",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Port forgot the '+build' suffix in the grammar, so '1.0.0+build.5' throws.",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "1acf3713987a",
+     "status": "confirmed",
+     "diff_class": "val-vs-err",
+     "path": "$",
+     "first_case": 13,
+     "first_origin": "enum:known_pairs",
+     "shrunk_input": {
+      "a": "0.9.12",
+      "b": "1.0.0+build.5"
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {
+    "known_pairs": "diverged"
+   },
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 14,
+    "origin": "enum:known_pairs",
+    "diff_class": "val-vs-err",
+    "path": "$",
+    "sig": "1acf3713987a"
+   }
+  },
+  {
+   "pair": "semver",
+   "variant": "core-compare-via-sign",
+   "kind": "equivalent",
+   "side": "b",
+   "description": "Refactor: core components compared with Math.sign(a - b); exact for integers below 2^53.",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {
+    "known_pairs": "proven"
+   },
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "semver",
+   "variant": "leading-zero-major",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Major version regex loosened to [0-9]+, so '01.2.3' parses instead of being rejected.",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {
+    "known_pairs": "proven"
+   },
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "MISSED"
+  },
+  {
+   "pair": "semver",
+   "variant": "prerelease-numeric-as-string",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Numeric pre-release identifiers compared as strings, so alpha.10 < alpha.2 (forgot Number()).",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "9e5157dede5a",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$",
+     "first_case": 81,
+     "first_origin": "enum:known_pairs",
+     "shrunk_input": {
+      "a": "1.0.0-alpha.2",
+      "b": "1.0.0-alpha.10"
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {
+    "known_pairs": "diverged"
+   },
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 82,
+    "origin": "enum:known_pairs",
+    "diff_class": "value",
+    "path": "$",
+    "sig": "9e5157dede5a"
+   }
+  },
+  {
+   "pair": "semver",
+   "variant": "release-below-prerelease",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Release-vs-pre-release precedence inverted (1.0.0 sorts below 1.0.0-rc.1).",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "9e5157dede5a",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$",
+     "first_case": 31,
+     "first_origin": "enum:known_pairs",
+     "shrunk_input": {
+      "a": "1.0.0-0.3.7",
+      "b": "1.0.0"
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {
+    "known_pairs": "diverged"
+   },
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 32,
+    "origin": "enum:known_pairs",
+    "diff_class": "value",
+    "path": "$",
+    "sig": "9e5157dede5a"
+   }
+  },
+  {
+   "pair": "slug",
+   "variant": "baseline",
+   "kind": "baseline",
+   "side": null,
+   "description": "unmutated pair",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "CLEAN"
+  },
+  {
+   "pair": "slug",
+   "variant": "combining-marks-kept",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Port forgot to drop combining marks after NFKD, so accents become separators ('re-sume').",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "63e99aa19422",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$",
+     "first_case": 55,
+     "first_origin": "mutation",
+     "shrunk_input": {
+      "title": "\u0130Z",
+      "max_len": 7
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 56,
+    "origin": "mutation",
+    "diff_class": "value",
+    "path": "$",
+    "sig": "63e99aa19422"
+   }
+  },
+  {
+   "pair": "slug",
+   "variant": "separator-regex-not-global",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Separator regex lacks the g flag, so only the first run of non-alphanumerics is replaced.",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "63e99aa19422",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$",
+     "first_case": 15,
+     "first_origin": "edge",
+     "shrunk_input": {
+      "title": " \u216b ",
+      "max_len": 7
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 16,
+    "origin": "edge",
+    "diff_class": "value",
+    "path": "$",
+    "sig": "63e99aa19422"
+   }
+  },
+  {
+   "pair": "slug",
+   "variant": "truncate-keeps-dash",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Truncation does not re-trim, leaving a trailing dash when the cut lands on a separator.",
+   "confirmed": 1,
+   "unverifiable": 0,
+   "findings": [
+    {
+     "sig": "63e99aa19422",
+     "status": "confirmed",
+     "diff_class": "value",
+     "path": "$",
+     "first_case": 22,
+     "first_origin": "edge",
+     "shrunk_input": {
+      "title": "\u00c9\ud83d\ude000",
+      "max_len": 2
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 23,
+    "origin": "edge",
+    "diff_class": "value",
+    "path": "$",
+    "sig": "63e99aa19422"
+   }
+  },
+  {
+   "pair": "slug",
+   "variant": "utf16-length-limit",
+   "kind": "behavioral",
+   "side": "b",
+   "description": "Title limit measured in UTF-16 code units (title.length), so astral characters count twice.",
+   "confirmed": 0,
+   "unverifiable": 0,
+   "findings": [],
+   "probe_ok": true,
+   "enumerations": {},
+   "fuzz_cases": 20000,
+   "engine_verdict": "NO DIVERGENCE FOUND",
+   "outcome": "MISSED"
+  }
+ ],
+ "timing": {
+  "wall_seconds_total": 269.643,
+  "per_variant_seconds": {
+   "lru/baseline": 12.036,
+   "lru/get-no-refresh": 13.613,
+   "lru/get-single-lookup": 11.568,
+   "lru/miss-returns-undefined": 13.196,
+   "lru/put-update-keeps-position": 13.368,
+   "lru/resize-state-before-validate": 12.469,
+   "money/baseline": 10.315,
+   "money/divmod-unrolled": 10.068,
+   "money/half-up-rounding": 10.411,
+   "money/js-remainder-sign": 10.364,
+   "money/leftover-cents-to-last": 10.676,
+   "money/odd-check-negative": 10.863,
+   "percentile/baseline": 9.14,
+   "percentile/clamp-as-ternary": 9.347,
+   "percentile/default-sort": 11.576,
+   "percentile/nan-data-unchecked": 10.468,
+   "percentile/nan-p-accepted": 9.935,
+   "percentile/sorts-input-in-place": 10.462,
+   "semver/baseline": 5.805,
+   "semver/build-metadata-rejected": 5.832,
+   "semver/core-compare-via-sign": 5.669,
+   "semver/leading-zero-major": 6.106,
+   "semver/prerelease-numeric-as-string": 6.285,
+   "semver/release-below-prerelease": 6.11,
+   "slug/baseline": 5.811,
+   "slug/combining-marks-kept": 6.241,
+   "slug/separator-regex-not-global": 6.209,
+   "slug/truncate-keeps-dash": 5.956,
+   "slug/utf16-length-limit": 5.924
+  },
+  "generated_at": "2026-12-09T07:37:20Z"
+ }
+}

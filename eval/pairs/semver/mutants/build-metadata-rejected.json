@@ -1,0 +1,12 @@
+{
+ "id": "build-metadata-rejected",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Port forgot the '+build' suffix in the grammar, so '1.0.0+build.5' throws.",
+ "replace": [
+  {
+   "old": "    \"(?:\\\\+[0-9A-Za-z-]+(?:\\\\.[0-9A-Za-z-]+)*)?$\",",
+   "new": "    \"$\","
+  }
+ ]
+}

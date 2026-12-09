@@ -161,10 +161,10 @@ About 4 seconds later (numbers below are from that exact command):
 - A: [null, 100.0]
 - B: [null, NaN]
 - Reproduced: 2/2 fresh-worker reruns. Repro: repros/rsi-nan-vs-num-a433b92f.json
-- Hit by: enum ×90, edge ×2, mutation ×151, random ×35
+- Hit by: enum ×90, edge ×2, mutation ×184, random ×62
 - Observed boundary $.closes[0]: splits at 1.0, agrees at 0.9999999999999999 (adjacent values)
 - Observed boundary $.period: splits at 1, agrees at 2 (adjacent values)
-- Region features: has_duplicates 188/188 divergent vs 335/1812 agreeing
+- Region features: has_duplicates 248/248 divergent vs 422/1752 agreeing
 ```
 
 The shrinker reduced a 30-bar series to two equal closes. The boundary map

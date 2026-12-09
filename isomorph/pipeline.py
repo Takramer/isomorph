@@ -77,13 +77,15 @@ class Session:
         save_json(os.path.join(self.dir, "spec.json"), saved)
 
     def close(self) -> None:
-        self.summary["features"] = self.features.t
-        self.summary["ulp"] = _merge_ulp(self.summary.get("ulp"), self.pair.stats.to_json())
-        self.summary["predicate"] = self.pair.pred.describe()
-        save_json(os.path.join(self.dir, "summary.json"), self.summary)
-        self.findings.save()
-        self.cases.close()
-        self.pair.close()
+        try:
+            self.summary["features"] = self.features.t
+            self.summary["ulp"] = _merge_ulp(self.summary.get("ulp"), self.pair.stats.to_json())
+            self.summary["predicate"] = self.pair.pred.describe()
+            save_json(os.path.join(self.dir, "summary.json"), self.summary)
+            self.findings.save()
+        finally:  # never leak worker processes, even if saving evidence fails
+            self.cases.close()
+            self.pair.close()
 
     # ---------------------------------------------------------- stages
 

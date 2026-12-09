@@ -1,0 +1,12 @@
+{
+ "id": "release-below-prerelease",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Release-vs-pre-release precedence inverted (1.0.0 sorts below 1.0.0-rc.1).",
+ "replace": [
+  {
+   "old": "return cmp(preB.length, preA.length);",
+   "new": "return cmp(preA.length, preB.length);"
+  }
+ ]
+}
