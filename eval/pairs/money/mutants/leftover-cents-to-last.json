@@ -1,0 +1,12 @@
+{
+ "id": "leftover-cents-to-last",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Leftover cents of the split go to the last payers instead of the first.",
+ "replace": [
+  {
+   "old": "shares.push(i < extra ? base + 1 : base);",
+   "new": "shares.push(i >= payers - extra ? base + 1 : base);"
+  }
+ ]
+}

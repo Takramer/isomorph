@@ -1,0 +1,12 @@
+{
+ "id": "sorts-input-in-place",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Sorts the caller's array in place (xs.sort) instead of a copy; return value unchanged.",
+ "replace": [
+  {
+   "old": "[...xs].sort((a, b) => a - b)",
+   "new": "xs.sort((a, b) => a - b)"
+  }
+ ]
+}

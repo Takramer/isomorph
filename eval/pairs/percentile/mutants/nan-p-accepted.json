@@ -1,0 +1,12 @@
+{
+ "id": "nan-p-accepted",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Range check written as p < 0 || p > 100, which lets p = NaN through (returns NaN instead of throwing).",
+ "replace": [
+  {
+   "old": "if (!(p >= 0 && p <= 100))",
+   "new": "if (p < 0 || p > 100)"
+  }
+ ]
+}

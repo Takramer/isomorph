@@ -1,0 +1,12 @@
+{
+ "id": "miss-returns-undefined",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "get() on a miss returns undefined (Map.get) where the reference returns None/null.",
+ "replace": [
+  {
+   "old": "    if (!this.map.has(key)) return null;\n    const value = this.map.get(key);",
+   "new": "    const value = this.map.get(key);\n    if (value === undefined) return value;"
+  }
+ ]
+}

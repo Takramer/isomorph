@@ -1,0 +1,16 @@
+{
+ "pair": "money",
+ "a": {"root": ".", "module": "ref.py", "export": "checkout",
+       "args": ["lines", "tax_bps", "discount_pct", "payers"]},
+ "b": {"root": ".", "module": "port.mjs", "export": "checkout",
+       "args": ["lines", "tax_bps", "discount_pct", "payers"]},
+ "input": {"type": "record", "fields": {
+   "lines": {"type": "list", "min_len": 0, "max_len": 6, "items": {"type": "tuple", "items": [
+     {"type": "int", "min": -20000, "max": 200000},
+     {"type": "int", "min": -1, "max": 50}]}},
+   "tax_bps": {"type": "int", "min": -5, "max": 2500},
+   "discount_pct": {"type": "int", "min": 0, "max": 105},
+   "payers": {"type": "int", "min": 0, "max": 7}
+ }},
+ "predicate": {"float": "exact", "errors": "any"}
+}

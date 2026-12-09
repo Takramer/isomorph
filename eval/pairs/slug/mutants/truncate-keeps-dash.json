@@ -1,0 +1,12 @@
+{
+ "id": "truncate-keeps-dash",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Truncation does not re-trim, leaving a trailing dash when the cut lands on a separator.",
+ "replace": [
+  {
+   "old": "text.slice(0, maxLen).replace(/-+$/, \"\")",
+   "new": "text.slice(0, maxLen)"
+  }
+ ]
+}

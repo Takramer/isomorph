@@ -1,0 +1,11 @@
+{
+ "pair": "slug",
+ "a": {"root": ".", "module": "ref.py", "export": "slugify", "args": ["title", "max_len"]},
+ "b": {"root": ".", "module": "port.mjs", "export": "slugify", "args": ["title", "max_len"]},
+ "input": {"type": "record", "fields": {
+   "title": {"type": "str", "min_len": 0, "max_len": 24,
+             "alphabet": "aeZ09 -_.éÉñßﬁİⅫ١́😀"},
+   "max_len": {"type": "int", "min": 0, "max": 16}
+ }},
+ "predicate": {"float": "exact", "errors": "any"}
+}

@@ -1,0 +1,12 @@
+{
+ "id": "prerelease-numeric-as-string",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Numeric pre-release identifiers compared as strings, so alpha.10 < alpha.2 (forgot Number()).",
+ "replace": [
+  {
+   "old": "if (xn && yn) return cmp(Number(x), Number(y));",
+   "new": "if (xn && yn) return cmp(x, y);"
+  }
+ ]
+}

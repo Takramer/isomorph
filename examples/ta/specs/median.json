@@ -1,0 +1,9 @@
+{
+  "pair": "median",
+  "a": {"root": "../py", "module": "ta.py", "export": "median", "args": ["xs"]},
+  "b": {"root": "../js", "module": "ta.js", "export": "median", "args": ["xs"]},
+  "input": {"type": "record", "fields": {
+    "xs": {"type": "list", "min_len": 0, "max_len": 9, "items": {"type": "int", "min": -50, "max": 50}}
+  }},
+  "predicate": {"float": "exact", "errors": "any"}
+}

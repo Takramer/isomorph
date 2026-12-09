@@ -1,0 +1,12 @@
+{
+ "id": "half-up-rounding",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "divRound rounds ties up (Math.round semantics) instead of ties-to-even.",
+ "replace": [
+  {
+   "old": "if (2 * r > d || (2 * r === d && Math.abs(q % 2) === 1)) q += 1;",
+   "new": "if (2 * r >= d) q += 1;"
+  }
+ ]
+}

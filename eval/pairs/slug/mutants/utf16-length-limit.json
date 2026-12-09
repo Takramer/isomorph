@@ -1,0 +1,12 @@
+{
+ "id": "utf16-length-limit",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Title limit measured in UTF-16 code units (title.length), so astral characters count twice.",
+ "replace": [
+  {
+   "old": "if ([...title].length > MAX_TITLE)",
+   "new": "if (title.length > MAX_TITLE)"
+  }
+ ]
+}

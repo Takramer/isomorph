@@ -1,0 +1,12 @@
+{
+ "id": "js-remainder-sign",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Uses JS % directly (truncating remainder) instead of floor-mod; wrong for negative amounts.",
+ "replace": [
+  {
+   "old": "const r = ((n % d) + d) % d; // floor-mod, like Python's divmod",
+   "new": "const r = n % d;"
+  }
+ ]
+}

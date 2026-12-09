@@ -1,0 +1,67 @@
+{
+ "pair": "lru",
+ "a": {
+  "root": ".",
+  "module": "ref.py",
+  "export": "LRUCache"
+ },
+ "b": {
+  "root": ".",
+  "module": "port.mjs",
+  "export": "LRUCache"
+ },
+ "input": {
+  "type": "ops",
+  "ctor": {
+   "type": "tuple",
+   "items": [
+    {
+     "type": "int",
+     "min": 0,
+     "max": 4
+    }
+   ]
+  },
+  "methods": {
+   "get": [
+    {
+     "type": "int",
+     "min": 0,
+     "max": 5
+    }
+   ],
+   "put": [
+    {
+     "type": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "type": "int",
+     "min": -9,
+     "max": 99
+    }
+   ],
+   "delete": [
+    {
+     "type": "int",
+     "min": 0,
+     "max": 5
+    }
+   ],
+   "resize": [
+    {
+     "type": "int",
+     "min": 0,
+     "max": 4
+    }
+   ],
+   "keys": []
+  },
+  "max_ops": 12
+ },
+ "predicate": {
+  "float": "exact",
+  "errors": "any"
+ }
+}

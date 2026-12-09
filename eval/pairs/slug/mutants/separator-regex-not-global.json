@@ -1,0 +1,12 @@
+{
+ "id": "separator-regex-not-global",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "Separator regex lacks the g flag, so only the first run of non-alphanumerics is replaced.",
+ "replace": [
+  {
+   "old": ".replace(/[^a-z0-9]+/g, \"-\")",
+   "new": ".replace(/[^a-z0-9]+/, \"-\")"
+  }
+ ]
+}

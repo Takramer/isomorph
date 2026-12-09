@@ -1,0 +1,17 @@
+{
+  "pair": "rsi",
+  "a": {"root": "../py", "module": "ta.py", "export": "rsi", "args": ["closes", "period"]},
+  "b": {"root": "../js", "module": "ta.js", "export": "relStrength", "args": ["period", "closes"]},
+  "input": {"type": "record", "fields": {
+    "closes": {"type": "list", "min_len": 0, "max_len": 30,
+               "items": {"type": "float", "min": 0.01, "max": 1000, "edges": [100.0, 100.5]}},
+    "period": {"type": "int", "min": 1, "max": 14}
+  }},
+  "predicate": {"float": {"abs": 1e-9, "rel": 1e-9}},
+  "domains": {
+    "tiny": {"type": "record", "fields": {
+      "closes": {"type": "list", "min_len": 0, "max_len": 4, "items": {"type": "float", "values": [1.0, 2.0, 3.0]}},
+      "period": {"type": "int", "min": 1, "max": 3}
+    }}
+  }
+}

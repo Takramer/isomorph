@@ -1,0 +1,12 @@
+{
+ "id": "clamp-as-ternary",
+ "side": "b",
+ "kind": "equivalent",
+ "description": "Refactor: Math.min clamp rewritten as a ternary.",
+ "replace": [
+  {
+   "old": "const c = Math.min(f + 1, s.length - 1);",
+   "new": "const c = f + 1 < s.length ? f + 1 : s.length - 1;"
+  }
+ ]
+}

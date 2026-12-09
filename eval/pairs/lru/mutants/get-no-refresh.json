@@ -1,0 +1,12 @@
+{
+ "id": "get-no-refresh",
+ "side": "b",
+ "kind": "behavioral",
+ "description": "get() returns the value without moving the key to most-recent.",
+ "replace": [
+  {
+   "old": "    const value = this.map.get(key);\n    this.map.delete(key);\n    this.map.set(key, value);\n    return value;",
+   "new": "    return this.map.get(key);"
+  }
+ ]
+}

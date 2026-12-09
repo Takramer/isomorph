@@ -1,0 +1,12 @@
+{
+ "id": "get-single-lookup",
+ "side": "b",
+ "kind": "equivalent",
+ "description": "Refactor: get() does one Map.get and tests for undefined; values are never undefined in this domain.",
+ "replace": [
+  {
+   "old": "    if (!this.map.has(key)) return null;\n    const value = this.map.get(key);",
+   "new": "    const value = this.map.get(key);\n    if (value === undefined) return null;"
+  }
+ ]
+}

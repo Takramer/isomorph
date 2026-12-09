@@ -1,0 +1,12 @@
+{
+ "pair": "percentile",
+ "a": {"root": ".", "module": "ref.py", "export": "percentile", "args": ["xs", "p"]},
+ "b": {"root": ".", "module": "port.mjs", "export": "percentile", "args": ["xs", "p"]},
+ "input": {"type": "record", "fields": {
+   "xs": {"type": "list", "min_len": 0, "max_len": 10,
+          "items": {"type": "float", "min": -1e6, "max": 1e6, "nan": true, "inf": true}},
+   "p": {"type": "float", "min": -1, "max": 101, "nan": true, "edges": [0.0, 50.0, 100.0]}
+ }},
+ "predicate": {"float": "exact", "nan_equal": true, "errors": "any"},
+ "observe_args": true
+}
