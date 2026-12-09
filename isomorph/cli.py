@@ -205,7 +205,7 @@ def cmd_gen(a) -> int:
 
             self.spec, self.name, self.schema = spec, spec["pair"], spec["input"]
             self.seed = derive(seed)
-            self.user_gen = specmod.load_generator(spec)
+            self.user_gen, self.user_mut, self.user_shrink = specmod.load_generator(spec)
 
     from .pipeline import resolve_seed
 

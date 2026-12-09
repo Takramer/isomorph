@@ -37,6 +37,7 @@ MAX_SHRINK_EVALS = 600
 RECHECKS = 2
 CORPUS_CAP = 400
 VACUOUS_BOTH_ERROR = 0.95
+OUTPUT_KEYS_CAP = 10000
 
 
 def digest(value: Any) -> str:
@@ -68,7 +69,7 @@ class Pair:
         self.wa = self._worker(self.side_a)
         self.wb = self._worker(self.side_b)
         self._cache: dict[str, tuple] = {}
-        self.user_gen = specmod.load_generator(spec)
+        self.user_gen, self.user_mut, self.user_shrink = specmod.load_generator(spec)
         self.calls = 0
 
     def _worker(self, side: dict, timeout_s: float | None = None) -> Worker:
@@ -175,6 +176,7 @@ class Pair:
         both_err = 0
         timeouts = 0
         uniq: set = set()
+        outs: dict = {}
         i_global = log.next_index()
 
         def handle(value: Any, origin: str) -> None:
@@ -185,6 +187,11 @@ class Pair:
             uniq.add(digest(value))
             if oa["status"] == "err" and ob["status"] == "err":
                 both_err += 1
+            ok = _output_key(oa)
+            if ok in outs:
+                outs[ok][0] += 1
+            elif len(outs) < OUTPUT_KEYS_CAP:
+                outs[ok] = [1, _output_preview(oa)]
             if "timeout" in (oa["status"], ob["status"]):
                 timeouts += 1
             nk = _novelty_key(oa, ob, v)
@@ -223,8 +230,17 @@ class Pair:
                 rng = Rng.for_case(self.seed, self.name, "mut", mi)
                 parent = corpus[rng.below(len(corpus))]
                 child = parent
-                for _ in range(1 + rng.below(3)):
-                    child = schema.mutate(self.schema, child, rng, size=8) if not self.user_gen else child
+                if self.user_gen is None:
+                    for _ in range(1 + rng.below(3)):
+                        child = schema.mutate(self.schema, child, rng, size=8)
+                elif self.user_mut is not None:
+                    try:
+                        child = self.user_mut(rng, parent)
+                    except Exception:  # a user hook that can't handle this parent (e.g. a schema edge)
+                        child = self.user_gen(rng, 1 + rng.below(24), mi)
+                else:
+                    # a generator with no mutate(): a fresh sample beats re-running the parent
+                    child = self.user_gen(rng, 1 + rng.below(24), mi)
                 handle(child, "mutation")
                 counts["mutation"] += 1
                 mi += 1
@@ -238,21 +254,28 @@ class Pair:
         total = sum(counts.values())
         return {"cases": total, "unique": len(uniq), "by_origin": counts, "both_error": both_err, "timeouts": timeouts,
                 "seconds": round(dt, 3), "cases_per_sec": round(total / dt, 1) if dt else None,
-                "corpus": len(corpus), "novel_behaviors": len(novelty)}
+                "corpus": len(corpus), "novel_behaviors": len(novelty), "outputs": _output_stats(outs, total)}
 
     # ------------------------------------------------------------ shrink
 
     def shrink(self, value: Any, sig: str, max_evals: int = MAX_SHRINK_EVALS) -> tuple[Any, int]:
-        """Greedy delta-debugging to a fixpoint, preserving the signature."""
+        """Greedy delta-debugging to a fixpoint, preserving the signature.
+
+        With a custom generator the schema can't be trusted to describe valid
+        inputs, so candidates come from the generator's own `shrink(value)` if it
+        defines one, else from deleting list chunks only (never rewriting a value,
+        so per-record invariants such as high >= low survive)."""
         if self.user_gen:
-            return value, 0
+            cands = self.user_shrink or _chunk_deletions
+        else:
+            cands = lambda v: schema.shrink_candidates(self.schema, v)  # noqa: E731
         best = value
         best_rank = (schema.size_of(value), len(codec.canonical_key(codec.encode(value))))
         evals = 0
         improved = True
         while improved and evals < max_evals:
             improved = False
-            for cand in schema.shrink_candidates(self.schema, best):
+            for cand in _guarded(cands(best)):
                 if evals >= max_evals:
                     break
                 rank = (schema.size_of(cand), len(codec.canonical_key(codec.encode(cand))))
@@ -651,6 +674,81 @@ class CaseLog:
 
     def close(self) -> None:
         self._f.close()
+
+
+def _guarded(it: Iterator[Any]) -> Iterator[Any]:
+    """Stop quietly if a user shrink hook raises: shrinking is best-effort."""
+    try:
+        yield from it
+    except Exception:
+        return
+
+
+def _chunk_deletions(v: Any) -> Iterator[Any]:
+    """Shrink candidates that only delete list elements: for every list in the
+    value (largest first), drop halves, then quarters, ... then single elements,
+    trying the front of each list first (time series decide at the end)."""
+    lists: list = []
+
+    def walk(x: Any, path: tuple) -> None:
+        if isinstance(x, list):
+            lists.append((len(x), path))
+            for i, y in enumerate(x):
+                walk(y, path + (i,))
+        elif isinstance(x, dict):
+            for k, y in x.items():
+                walk(y, path + (k,))
+
+    def replace(x: Any, path: tuple, new: Any) -> Any:
+        if not path:
+            return new
+        head, rest = path[0], path[1:]
+        if isinstance(x, list):
+            return x[:head] + [replace(x[head], rest, new)] + x[head + 1:]
+        return {**x, head: replace(x[head], rest, new)}
+
+    def get(x: Any, path: tuple) -> Any:
+        for p in path:
+            x = x[p]
+        return x
+
+    walk(v, ())
+    for n, path in sorted(lists, key=lambda t: -t[0]):
+        lst = get(v, path)
+        chunk = n // 2
+        while chunk >= 1:
+            for start in range(0, n - chunk + 1, chunk):
+                yield replace(v, path, lst[:start] + lst[start + chunk:])
+            chunk //= 2
+
+
+def _output_key(o: dict) -> str:
+    """Class of one side's outcome, for output-diversity accounting."""
+    if o["status"] == "ok":
+        return "ok:" + digest(o["value"])
+    if o["status"] == "err":
+        return "err:" + str((o.get("error") or {}).get("type", "?"))
+    return o["status"]
+
+
+def _output_stats(outs: dict, total: int) -> dict:
+    """How varied side A's outputs were. A pair whose cases nearly all return
+    the same answer (e.g. `null`) is barely exercised, however many ran."""
+    if not outs or not total:
+        return {"distinct": 0, "top_share": 0.0}
+    top_key, (top_n, top_preview) = max(outs.items(), key=lambda kv: (kv[1][0], kv[0]))
+    return {"distinct": len(outs), "distinct_capped": len(outs) >= OUTPUT_KEYS_CAP,
+            "top_share": round(top_n / total, 4), "top_count": top_n, "top_output": top_preview}
+
+
+def _output_preview(o: dict, width: int = 60) -> str:
+    if o["status"] == "ok":
+        t = codec.pretty(o["value"])
+    elif o["status"] == "err":
+        t = "raises " + str((o.get("error") or {}).get("type", "?"))
+    else:
+        t = o["status"]
+    return t if len(t) <= width else t[: width - 1] + "…"
 
 
 def _enc_outcome(o: dict) -> dict:

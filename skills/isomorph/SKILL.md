@@ -73,6 +73,18 @@ Write `isomorph-report/alignment-map.md`:
 List **unpaired** surface on each side: that is a finding. If `--pairs` was
 given, restrict to those.
 
+Two pairings are easy to miss and found real drift in Gate 1:
+
+- **Dispatch tables.** When a function routes on a key (`score_ticker(...,
+  strategy)`), the key's domain is the *union* of both sides' tables plus one
+  unknown key. A key only one side handles (Gate 1: `"pead"`) silently falls
+  through to the other side's default branch.
+- **Production call shape.** Pair the call the way each app actually makes it,
+  with its own defaults filled in (config, spec file, UI slider defaults),
+  not just the bare function with shared arguments. Defaults that differ are
+  drift even when the math is identical. Add a `defaults` pair that returns
+  each side's resolved config so the difference is one readable diff.
+
 **STOP and show the map to the user for confirmation before proceeding.**
 This gate is not skippable.
 
@@ -111,9 +123,16 @@ docstrings). Essentials:
   real callers can produce them, and say so in the contract. A domain that
   makes most cases error on both sides is vacuous; the engine will flag it.
 - **Dependent constraints** the DSL can't express (e.g. sorted input,
-  `period <= len`): write a `generator` file (`def gen(rng, size, index)`
-  using only `rng.below/randint/random/choice/chance`). It is hashed into
-  the manifest.
+  `period <= len`, realistic OHLC bars): write a `generator` file
+  (`def gen(rng, size, index)` using only `rng.below/randint/random/choice/chance`).
+  It is hashed into the manifest. Optionally define `def mutate(rng, value)`
+  (perturb where the code decides, e.g. the last bars of a series) and
+  `def shrink(value)` (yield smaller valid inputs). Without `shrink` the engine
+  shrinks by deleting list chunks only, so per-record invariants survive.
+- **Output diversity.** The report counts distinct outputs. If one output
+  (usually `null` / "no signal") covers >= 95% of fuzz cases the verdict is
+  UNVERIFIABLE: the branches that matter never ran. Fix the generator until
+  the interesting outputs are common, then rerun.
 - **Adapters:** declarative `args` / `result` / `methods` first. If the call
   shape needs real glue, write a tiny adapter module in
   `isomorph-report/adapters/` that imports the real target and reshapes the

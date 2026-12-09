@@ -171,3 +171,42 @@ def test_review_one_sided_hang_and_vacuous_and_untriaged(tmp_path):
     assert rep["vac"]["verdict"] == "UNVERIFIABLE"
     assert rep["hang"]["verdict"] != "DIVERGENCE"
     assert any(u["diff_class"] == "timeout" for u in rep["hang"]["unverifiable_findings"])
+
+
+def test_gate1_same_output_is_vacuous_and_custom_generator_shrinks(tmp_path):
+    # Gate 1 lessons: (1) a pair that returns the same answer on ~every case is
+    # barely exercised -> UNVERIFIABLE, not NO DIVERGENCE FOUND; (2) custom
+    # generators get real mutation and chunk-deletion shrinking.
+    (tmp_path / "a.py").write_text(
+        "def none(xs):\n    return None\n\n"
+        "def last(xs):\n    return xs[-1] if len(xs) > 2 and xs[-1] > 50 else None\n")
+    (tmp_path / "b.mjs").write_text(
+        "export const none = (xs) => null;\n"
+        "export const last = (xs) => xs.length > 2 && xs[xs.length - 1] > 50 ? xs[xs.length - 1] + (xs[xs.length - 1] > 90 ? 1 : 0) : null;\n")
+    (tmp_path / "g.py").write_text(
+        "def gen(rng, size, index):\n    return {'xs': [rng.randint(0, 100) for _ in range(5 + rng.below(30))]}\n\n"
+        "def mutate(rng, v):\n    xs = list(v['xs']); xs[-1] = rng.randint(0, 100); return {'xs': xs}\n")
+    base = {"generator": "g.py", "input": {"type": "record", "fields": {
+        "xs": {"type": "list", "items": {"type": "int", "min": 0, "max": 100}}}}}
+    for name in ("none", "last"):
+        (tmp_path / f"{name}.json").write_text(json.dumps({**base, "pair": name,
+            "a": {"module": "a.py", "export": name}, "b": {"module": "b.mjs", "export": name}}))
+    out = tmp_path / "o"
+    _run(["run", str(tmp_path / "none.json"), str(tmp_path / "last.json"), "--cases", "120", "--out", str(out), "--seed", "g"])
+    rep = {p["pair"]: p for p in json.loads((out / "report.json").read_text())["pairs"]}
+    assert rep["none"]["verdict"] == "UNVERIFIABLE"
+    assert "same output" in rep["none"]["reasons"][0]
+    assert rep["last"]["verdict"] == "DIVERGENCE"
+    fz = rep["last"]["fuzz"]
+    assert fz["by_origin"]["mutation"] > 0 and fz["unique"] > fz["cases"] * 0.6  # mutation is not a no-op
+    (d,) = rep["last"]["divergences"]
+    assert len(d["input"]["xs"]) == 3  # chunk deletion reached the minimum length that still splits
+
+
+def test_chunk_deletions_only_delete():
+    from isomorph.engine import _chunk_deletions
+    v = {"a": [1, 2, 3, 4], "b": {"c": [5, 6]}}
+    cands = list(_chunk_deletions(v))
+    assert {"a": [3, 4], "b": {"c": [5, 6]}} == cands[0]  # front half of the longest list first
+    assert all(sorted(c["a"]) == c["a"] and set(c["a"]) <= {1, 2, 3, 4} for c in cands)
+    assert {"a": [1, 2, 3, 4], "b": {"c": [6]}} in cands

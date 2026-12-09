@@ -21,6 +21,8 @@ TRUST_RULE = ("DIVERGENCE findings are self-proving — run the repro. NO-DIVERG
               "evidence graded by the budget above, not proof.")
 VACUOUS_BOTH_ERROR = 0.95
 WARN_BOTH_ERROR = 0.5
+VACUOUS_SAME_OUTPUT = 0.95  # one output on >= this share of fuzz cases: agreement is barely exercised
+WARN_SAME_OUTPUT = 0.8
 
 
 def pair_dirs(out: str) -> list[str]:
@@ -95,8 +97,17 @@ def pair_verdict(d: str) -> dict:
         rate = (fuzz.get("both_error", 0) + enum_both) / (cases + enum_size)
         reasons.append(f"{rate:.0%} of executed inputs errored on both sides; agreement is vacuous "
                        "(fix the input schema or adapter)")
+    elif cases and not enums and (fuzz.get("outputs") or {}).get("top_share", 0) >= VACUOUS_SAME_OUTPUT:
+        verdict = "UNVERIFIABLE"
+        o = fuzz["outputs"]
+        reasons.append(f"{o['top_share']:.0%} of fuzz cases returned the same output ({o.get('top_output', '?')}); "
+                       "the code paths that matter were barely exercised (widen the input schema or generator)")
     else:
         verdict = "NO DIVERGENCE FOUND"
+    o = fuzz.get("outputs") or {}
+    if cases and WARN_SAME_OUTPUT <= o.get("top_share", 0) < VACUOUS_SAME_OUTPUT:
+        warnings.append(f"{o['top_share']:.0%} of fuzz cases returned the same output ({o.get('top_output', '?')}); "
+                        "evidence is thinner than the count suggests")
     if cases and WARN_BOTH_ERROR <= both_err_rate < VACUOUS_BOTH_ERROR:
         warnings.append(f"{both_err_rate:.0%} of fuzz cases errored on both sides; evidence is thinner than the count suggests")
     if fuzz.get("timeouts"):
@@ -308,7 +319,12 @@ def render_md(report: dict, pairs: list[dict]) -> str:
                      f"Repro: `{f['repro']}`")
             L.append(f"- **Hit by:** {', '.join(f'{k} ×{v}' for k, v in f['origins'].items())} "
                      f"({f['count']} cases in this cluster)")
+            insensitive = []
             for bnd in f["boundaries"]:
+                walked = [bnd.get(d) for d in ("down", "up") if bnd.get(d)]
+                if walked and all(r.get("first_agree") is None for r in walked):
+                    insensitive.append(f"`{bnd['path']}`")  # split held across the whole probed range
+                    continue
                 for dir_ in ("down", "up"):
                     r = bnd.get(dir_)
                     if not r:
@@ -321,6 +337,9 @@ def render_md(report: dict, pairs: list[dict]) -> str:
                         adj = "adjacent values" if r.get("adjacent") else "bisection budget hit"
                         L.append(f"- **Observed boundary** `{bnd['path']}` ({dir_}): splits at "
                                  f"{r['last_split']!r}, agrees at {r['first_agree']!r} ({adj}){mono}")
+            if insensitive:
+                L.append(f"- **Not sensitive to:** {', '.join(insensitive)} (the split held across the whole "
+                         "probed range of each; no boundary there)")
             if f["features"]:
                 feats = "; ".join(f"{x['feature']} {x['divergent']} divergent vs {x['agreeing']} agreeing"
                                   for x in f["features"][:5])
@@ -359,6 +378,10 @@ def render_md(report: dict, pairs: list[dict]) -> str:
                 ev.append(f"- **Searched:** {fz['cases']:,} cases ({', '.join(f'{k} {v:,}' for k, v in bo.items())})"
                           + (f", {uniq:,} distinct inputs" if uniq is not None else "")
                           + f"; {fz.get('both_error', 0):,} errored on both sides")
+                oc = fz.get("outputs")
+                if oc and oc.get("distinct"):
+                    ev.append(f"- **Output diversity:** {oc['distinct']:,}{'+' if oc.get('distinct_capped') else ''} distinct "
+                              f"outputs on side A; most common ({oc.get('top_output', '?')}) on {oc['top_share']:.0%} of cases")
             att = p["attacks"]
             if att:
                 tally: dict = {}

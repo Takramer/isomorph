@@ -194,16 +194,19 @@ def extract_result(side: dict, value: Any) -> Any:
 
 
 def load_generator(spec: dict):
+    """(gen, mutate, shrink) from the spec's generator file. mutate and shrink
+    are optional: `def mutate(rng, value)` returns a perturbed copy;
+    `def shrink(value)` yields smaller candidates. (None, None, None) if none."""
     g = spec.get("generator")
     if not g:
-        return None
+        return None, None, None
     path = os.path.join(spec["_dir"], g)
     mspec = importlib.util.spec_from_file_location("_isomorph_user_generator", path)
     mod = importlib.util.module_from_spec(mspec)
     mspec.loader.exec_module(mod)
     if not hasattr(mod, "gen"):
         raise SpecError(f"generator {g} must define gen(rng, size, index)")
-    return mod.gen
+    return mod.gen, getattr(mod, "mutate", None), getattr(mod, "shrink", None)
 
 
 def file_sha(path: str) -> str | None:

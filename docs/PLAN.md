@@ -238,7 +238,60 @@ reach it; a reader of the grammar tries it first. That is the shape of bug the
 reasoned-attack stage exists for. Measuring the attack stage on the same suite
 needs a model in the loop: next step.
 
-**Not yet run:** Gate 1 (blind benchmark on pinned pre-audit
-AgentTradingLogic/nydex commits) still needs Thomas's approval (open question
-1) and the commits. Gate 3 (strangers' repos) and Gate 4 (distribution) not
-started.
+**Not yet run (at that time):** Gate 1. Gate 3 (strangers' repos) and Gate 4
+(distribution) not started.
+
+### 2026-12-09 — Gate 1 (blind benchmark): PASS on drift recall, 5/6 = 83%
+
+**Run.** Approved by Thomas. A = AgentTradingLogic `rhengine` @ `74c5321`, B =
+nydex `src/indicators.js` @ `328c6da`: the parents of the 2026-07-10 audit
+commits. Both were read-only detached worktrees in a scratch dir, and no HEAD or
+live-money code was executed. The findings list was sealed (sha256
+`ce5982da…706f`) before either audit diff was read. Wall clock was about 20 minutes
+from clone to sealed list, against a 2-hour target. Six function pairs plus five
+per-strategy and five production-defaults pairs were run at deep budget (20,000
+cases each).
+
+**Score.** The audit fixed two kinds of thing, scored separately:
+
+- **Drift (A ≠ B, aligned by the audit): 5/6 = 83%.** Found: the VWAP
+  definition, the Bollinger exit target, per-strategy exit ATR multiples, the
+  Bollinger ADX gate default, and threshold keys only A read. **Missed:** a
+  strategy key only A dispatched (B fell through to its default branch). My
+  spec took the key domain from one side's list; a post-hoc run found it
+  immediately. One more audit item (a window-length guard) differs in code but
+  can't change output, and Isomorph correctly reported nothing for it. Counting
+  it as required, recall is 5/7 = 71%.
+- **Shared bugs (A and B wrong the same way): 0/5.** These were ATR/ADX smoothing,
+  the residual-momentum alpha, the MACD bear RSI band, and the consolidation
+  window. Differential testing can't see these by construction, as the sealed
+  list predicted. They need a reference oracle, not a second port.
+
+**Beyond the audit.** The tool found one real divergence the audit missed, and
+it is still present at both repos' HEAD: the zero-average-volume handling in
+the volume legs. Severity is low (halted or illiquid names). A reasoned attack
+found it; 20,000 random cases per pair never did. Four more findings sit outside
+the production domain or are cosmetic.
+
+**Model vs fuzz.** Fuzz alone, on shared-argument specs, found 2 of the 6 answer-key
+drift items. Reading the code to design production-call pairs and attacks
+found the other 3 found ones, plus the beyond-audit bug.
+
+**Fixed in the tool from this run:**
+
+- **Same-output vacuity.** One output on ≥ 95% of cases now gives UNVERIFIABLE.
+  The first scorer specs returned `null` on most cases unflagged.
+- **Custom generators.** They get real mutation (a `mutate()` hook or a fresh
+  sample) and shrinking (a `shrink()` hook or list-chunk deletion). Mutation had
+  re-run the parent unchanged, wasting a third of the budget. Repros now shrink
+  to the minimum input length.
+- **Boundary lines.** Lines for leaves with no boundary collapse to one
+  "Not sensitive to" line.
+- **SKILL.md guidance.** Take a dispatch key's domain from both sides' tables
+  plus an unknown key. Pair each side's production call shape with its own
+  defaults.
+- **Gate 2 re-run after the changes:** small budget 18/20, 0 false positives
+  (unchanged).
+
+The detailed findings stay out of this public repo because nydex is private.
+Gate 3 (strangers' repos) is next.

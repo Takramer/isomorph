@@ -13,7 +13,7 @@ Isomorph takes two versions of the same logic (a Python original and its JavaScr
 
 Claude never writes an outcome into the evidence. Every result in the report was produced by the engine and can be re-run.
 
-**Status:** v0.2. The engine is built and tested. On the planted-bug benchmark ([eval/](eval/README.md)) the engine alone, with no model, finds 19 of 20 bugs with zero false alarms. The blind benchmark on real history ([docs/PLAN.md](docs/PLAN.md), Gate 1) has not been run. Do not trust a `NO DIVERGENCE FOUND` for anything with money on it yet. A `DIVERGENCE` comes with a repro you can run yourself.
+**Status:** v0.2. The engine is built and tested. On the planted-bug benchmark ([eval/](eval/README.md)) the engine alone, with no model, finds 19 of 20 bugs with zero false alarms. On the blind benchmark against a real audited Python→JS port ([docs/PLAN.md](docs/PLAN.md), Gate 1), it rediscovered 5 of the 6 cross-implementation drifts the hand audit found, plus one the audit missed. It cannot see bugs both implementations share; that needs a reference oracle. Do not trust a `NO DIVERGENCE FOUND` for anything with money on it yet. A `DIVERGENCE` comes with a repro you can run yourself.
 
 ## See it work in 5 seconds
 
