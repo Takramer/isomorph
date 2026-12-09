@@ -34,6 +34,9 @@ function encodeNumber(x) {
   if (x === Infinity) return { $float: "inf" };
   if (x === -Infinity) return { $float: "-inf" };
   if (x === 0 && 1 / x < 0) return { $float: "-0" };
+  // Past 2^53 an integral Number is a double, not an exact integer: tag it so Python
+  // decodes a float (1152921504606847000 must not read back as a different exact int).
+  if (Number.isInteger(x) && Math.abs(x) > SAFE_INT) return { $float: String(x) };
   return x;
 }
 
@@ -70,6 +73,13 @@ function encode(v, depth = 0, seen = new Set()) {
     if (proto === Object.prototype || proto === null) {
       return Object.keys(fields).some((k) => k.startsWith("$")) ? { $esc: fields } : fields;
     }
+    if (Object.keys(fields).length === 0) {
+      // only #private state: {} == {} would hide every difference; use its own string form if any
+      if (typeof v.toString === "function" && v.toString !== Object.prototype.toString) {
+        try { return { $repr: String(v).slice(0, 200) }; } catch {}
+      }
+      return { $repr: `<${v.constructor?.name ?? "Object"} with no public fields>` };
+    }
     return { $object: { class: v.constructor?.name ?? "Object", fields } };
   } finally {
     seen.delete(v);
@@ -86,8 +96,10 @@ function decode(v, opts) {
   if (keys.length === 1 && keys[0].startsWith("$")) {
     const p = v[keys[0]];
     switch (keys[0]) {
-      case "$float":
-        return { nan: NaN, inf: Infinity, "-inf": -Infinity, "-0": -0 }[p];
+      case "$float": {
+        const special = { nan: NaN, inf: Infinity, "-inf": -Infinity, "-0": -0 }[p];
+        return special !== undefined ? special : Number(p);
+      }
       case "$int":
         return opts.ints === "bigint" ? BigInt(p) : Number(p);
       case "$bigint":
@@ -265,15 +277,37 @@ function pinRandom(seed) {
 
 // best-effort network denial: the harness is not a jail, but a target that
 // reaches for the network inside a differential run fails loudly.
-function denyNetwork() {
-  const deny = () => {
-    throw new Error("isomorph sandbox: network access is disabled");
+function denySideEffects() {
+  const req = createRequire(import.meta.url);
+  const net = () => { throw new Error("isomorph sandbox: network access is disabled"); };
+  const spawn = () => { throw new Error("isomorph sandbox: process spawning is disabled"); };
+  try { globalThis.fetch = net; } catch {}
+  try { globalThis.WebSocket = net; } catch {}
+  const patch = (name, keys, fn) => {
+    try {
+      const m = req(name);
+      for (const k of keys) if (k in m) m[k] = fn;
+    } catch {}
   };
+  patch("node:net", ["connect", "createConnection", "createServer"], net);
+  patch("node:tls", ["connect", "createServer"], net);
+  patch("node:http", ["request", "get", "createServer"], net);
+  patch("node:https", ["request", "get", "createServer"], net);
+  patch("node:http2", ["connect", "createServer"], net);
+  patch("node:dgram", ["createSocket"], net);
+  patch("node:dns", ["lookup", "resolve", "resolve4", "resolve6"], net);
+  patch("node:child_process", ["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"], spawn);
   try {
-    globalThis.fetch = deny;
+    const s = req("node:net").Socket.prototype;
+    s.connect = net;
   } catch {}
+  try { req("node:module").syncBuiltinESMExports(); } catch {}
 }
-denyNetwork();
+denySideEffects();
+
+// An async error after a call returned must not crash the worker during the *next* case.
+process.on("unhandledRejection", (e) => { try { process.stderr.write(`isomorph: unhandled rejection: ${e}\n`); } catch {} });
+process.on("uncaughtException", (e) => { try { process.stderr.write(`isomorph: uncaught exception: ${e}\n`); } catch {} });
 
 const input = fs.createReadStream(null, { fd: RFD });
 const decoder = new StringDecoder("utf8");

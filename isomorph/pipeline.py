@@ -34,9 +34,11 @@ def resolve_seed(out: str, spec: dict, cli_seed: str | None) -> str:
 
 def guard_paths(spec: dict) -> None:
     for which in ("a", "b"):
-        root = specmod.side_config(spec, which)["root"]
-        if any(p in root for p in FORBIDDEN_PATH_PARTS):
-            raise specmod.SpecError(f"{which}.root {root}: live-money code is never an execution target")
+        side = specmod.side_config(spec, which)
+        for p in (side["root"], os.path.realpath(side["root"]),
+                  os.path.realpath(os.path.join(side["root"], side["module"]))):
+            if any(part in p for part in FORBIDDEN_PATH_PARTS):
+                raise specmod.SpecError(f"{which}: {p} is live-money code and is never an execution target")
 
 
 class Session:
@@ -150,7 +152,7 @@ class Session:
             existing[r["id"]] = r  # re-running an attack id replaces its record
         with open(path, "w", encoding="utf-8") as f:
             for r in existing.values():
-                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+                f.write(json.dumps(r, ensure_ascii=True) + "\n")
         return recs
 
     def triage(self, map_boundaries: bool = True, force: bool = False) -> list[dict]:

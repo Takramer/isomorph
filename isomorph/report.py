@@ -63,6 +63,8 @@ def pair_verdict(d: str) -> dict:
             e = load_json(os.path.join(d, fn))
             enums[e["domain"]] = e
     confirmed = [f for f in findings.values() if f.get("status") == "confirmed"]
+    enum_both = sum(e.get("both_error", 0) for e in enums.values())
+    enum_size = sum(e.get("size", 0) or 0 for e in enums.values() if e.get("status") != "refused")
     unver = [f for f in findings.values() if f.get("status") == "unverifiable"]
     untriaged = [f for f in findings.values() if not f.get("triaged")]
     reasons = []
@@ -81,12 +83,17 @@ def pair_verdict(d: str) -> dict:
         confirmed = []
     elif confirmed:
         verdict = "DIVERGENCE"
+    elif untriaged:
+        verdict = "UNVERIFIABLE"
+        reasons.append(f"{len(untriaged)} divergence signature(s) were logged but never shrunk and rechecked; "
+                       "run `isomorph triage` before reading a verdict")
     elif not cases and not enums and not attacks and not confirmed:
         verdict = "UNVERIFIABLE"
         reasons.append("no executions logged for this pair")
-    elif cases and both_err_rate >= VACUOUS_BOTH_ERROR and not any(e.get("status") == "proven" for e in enums.values()):
+    elif (cases + enum_size) and (fuzz.get("both_error", 0) + enum_both) / (cases + enum_size) >= VACUOUS_BOTH_ERROR:
         verdict = "UNVERIFIABLE"
-        reasons.append(f"{both_err_rate:.0%} of fuzz cases errored on both sides; agreement is vacuous "
+        rate = (fuzz.get("both_error", 0) + enum_both) / (cases + enum_size)
+        reasons.append(f"{rate:.0%} of executed inputs errored on both sides; agreement is vacuous "
                        "(fix the input schema or adapter)")
     else:
         verdict = "NO DIVERGENCE FOUND"
@@ -94,8 +101,8 @@ def pair_verdict(d: str) -> dict:
         warnings.append(f"{both_err_rate:.0%} of fuzz cases errored on both sides; evidence is thinner than the count suggests")
     if fuzz.get("timeouts"):
         warnings.append(f"{fuzz['timeouts']} fuzz cases hit the per-case timeout on at least one side")
-    if untriaged:
-        warnings.append(f"{len(untriaged)} divergence signatures not yet triaged (run `isomorph triage`)")
+    if untriaged and verdict == "DIVERGENCE":
+        warnings.append(f"{len(untriaged)} further divergence signature(s) not yet triaged (run `isomorph triage`)")
     hangs = [f for f in unver if f.get("diff_class") in ("timeout", "crash")]
     if hangs and verdict == "NO DIVERGENCE FOUND":
         warnings.append(f"{len(hangs)} input class(es) made one side hang or crash; those inputs are UNVERIFIABLE, "
@@ -337,6 +344,9 @@ def render_md(report: dict, pairs: list[dict]) -> str:
                               f"predicate (exhaustive; inputs sha256 `{e['inputs_sha256'][:12]}`)")
                 elif e.get("status") == "refused":
                     ev.append(f"- Domain `{name}`: enumeration refused — {e.get('reason')}")
+                elif e.get("status") == "vacuous":
+                    ev.append(f"- Domain `{name}`: **not proven** — {e.get('both_error', 0)} of {e.get('size')} inputs "
+                              "errored on both sides, so agreement there says nothing")
                 elif e.get("status") == "incomplete":
                     ev.append(f"- Domain `{name}`: **not proven** — {e.get('nonterminal', 0)} of {e.get('size')} inputs "
                               f"hung or crashed on a side; {e.get('equal', 0)} agree, {e.get('diverged', 0)} diverge")
@@ -443,8 +453,13 @@ def audit(out: str, replay: bool = True) -> dict:
         check(fuzz_logged == fz.get("cases", 0), f"{name}: fuzz case count {fz.get('cases', 0)} == logged {fuzz_logged}")
         for sig, f in pv["findings"].items():
             check(counts.get(sig, 0) == f["count"], f"{name}/{sig}: cluster count {f['count']} == logged {counts.get(sig, 0)}")
+        orphans = sorted(set(counts) - set(pv["findings"]))
+        check(not orphans, f"{name}: every logged split belongs to a finding" + (f" (orphans: {orphans[:3]})" if orphans else ""))
+        if pv["verdict"] == "NO DIVERGENCE FOUND":
+            open_ = [s for s, f in pv["findings"].items() if f.get("status") != "unverifiable"]
+            check(not open_, f"{name}: NO DIVERGENCE FOUND has no unresolved split signatures" + (f" ({open_[:3]})" if open_ else ""))
         for dom, e in pv["enumerations"].items():
-            if e.get("status") in ("proven", "diverged", "incomplete"):
+            if e.get("status") in ("proven", "diverged", "incomplete", "vacuous"):
                 import hashlib
 
                 h = hashlib.sha256()

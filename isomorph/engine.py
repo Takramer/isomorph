@@ -21,6 +21,7 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import struct
 import time
 from typing import Any, Callable, Iterator
@@ -35,6 +36,7 @@ BUDGETS = {"small": 200, "default": 2000, "deep": 20000}
 MAX_SHRINK_EVALS = 600
 RECHECKS = 2
 CORPUS_CAP = 400
+VACUOUS_BOTH_ERROR = 0.95
 
 
 def digest(value: Any) -> str:
@@ -42,7 +44,7 @@ def digest(value: Any) -> str:
 
 
 def _jdump(obj: Any) -> str:
-    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False, allow_nan=False, sort_keys=False)
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=True, allow_nan=False, sort_keys=False)
 
 
 class Pair:
@@ -76,6 +78,7 @@ class Pair:
     def close(self) -> None:
         self.wa.close()
         self.wb.close()
+        shutil.rmtree(self.scratch, ignore_errors=True)
 
     # ------------------------------------------------------------ execution
 
@@ -301,8 +304,8 @@ class Pair:
 
     def _walk(self, value, path, ls, lv, direction, sig, budget) -> dict | None:
         is_float = ls["type"] == "float"
-        if is_float and (not isinstance(lv, float) or not math.isfinite(lv)):
-            return None
+        if is_float and (not isinstance(lv, float) or not math.isfinite(lv) or lv == 0.0):
+            return None  # -0.0 and 0.0 share an ordinal; a walk from zero would report an unexecuted point
         to_k = _float_to_ord if is_float else (lambda x: x)
         from_k = _ord_to_float if is_float else (lambda k: k)
         k0 = to_k(float(lv) if is_float else lv)
@@ -400,6 +403,7 @@ class Pair:
         equal = 0
         diverged = 0
         nonterminal = 0
+        both_error = 0
         i_global = log.next_index()
         for value in schema.enumerate_all(dom):
             h.update(codec.canonical_key(codec.encode(value)).encode())
@@ -412,13 +416,22 @@ class Pair:
                     findings.observe(sig, v, value, oa, ob, f"enum:{name}", i_global)
             elif v.equal:
                 equal += 1
+                if oa["status"] == "err" and ob["status"] == "err":
+                    both_error += 1
             else:
                 diverged += 1
                 findings.observe(sig, v, value, oa, ob, f"enum:{name}", i_global)
             i_global += 1
-        status = "proven" if diverged == 0 and nonterminal == 0 else ("diverged" if diverged else "incomplete")
+        if diverged:
+            status = "diverged"
+        elif nonterminal:
+            status = "incomplete"
+        elif size and both_error / size >= VACUOUS_BOTH_ERROR:
+            status = "vacuous"  # every input errors on both sides: agreement says nothing
+        else:
+            status = "proven"
         return {"domain": name, "status": status, "size": size, "equal": equal, "diverged": diverged,
-                "nonterminal": nonterminal, "inputs_sha256": h.hexdigest(), "schema": dom,
+                "nonterminal": nonterminal, "both_error": both_error, "inputs_sha256": h.hexdigest(), "schema": dom,
                 "predicate": self.pred.describe()}
 
     # ------------------------------------------------------------ attacks
@@ -687,7 +700,7 @@ class Findings:
     def save(self) -> None:
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.items, f, indent=1, ensure_ascii=False, allow_nan=False)
+            json.dump(self.items, f, indent=1, ensure_ascii=True, allow_nan=False)
         os.replace(tmp, self.path)
 
 
@@ -729,5 +742,5 @@ def load_json(path: str, default: Any = None) -> Any:
 def save_json(path: str, obj: Any) -> None:
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, indent=1, ensure_ascii=False, allow_nan=False)
+        json.dump(obj, f, indent=1, ensure_ascii=True, allow_nan=False)
     os.replace(tmp, path)

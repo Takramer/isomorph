@@ -183,10 +183,9 @@ class Predicate:
         """a/b are decoded outcomes: {"status": "ok"|"err"|"timeout"|"crash", "value"|"error"}."""
         sa, sb = a["status"], b["status"]
         if sa in ("timeout", "crash") or sb in ("timeout", "crash"):
-            if sa == sb:
-                return Verdict(True)
+            # never agreement: a hang on both sides is no evidence either way
             return Verdict(False, "$", sa if sa in ("timeout", "crash") else sb,
-                           _okind(a), _okind(b), "one side did not complete")
+                           _okind(a), _okind(b), "both sides did not complete" if sa == sb else "one side did not complete")
         if sa == "err" and sb == "err":
             return self._cmp_errors(a["error"], b["error"])
         if sa == "err" or sb == "err":
@@ -254,10 +253,10 @@ class Predicate:
         if ka == "list":
             return self._cmp_list(list(a), list(b), path, stats)
         if ka == "set":
-            ea = sorted(canonical_key(encode(x)) for x in a)
-            eb = sorted(canonical_key(encode(x)) for x in b)
-            return Verdict(True) if ea == eb else Verdict(False, path, "value", "set", "set", "set contents differ")
+            return self._cmp_multiset(_items(a), _items(b), path, "set")
         if ka == "map":
+            if isinstance(a, Tagged) or isinstance(b, Tagged):  # unhashable keys: compare as pairs
+                return self._cmp_multiset(_pairs(a), _pairs(b), path, "map")
             return self._cmp_map(a, b, path, stats)
         if ka == "object":
             pa, pb = a.payload, b.payload
@@ -279,6 +278,13 @@ class Predicate:
             return Verdict(False, path, "type", type(a).__name__, type(b).__name__, f"{a!r} vs {b!r}")
         if isinstance(a, int) and isinstance(b, int):
             return Verdict(True) if a == b else Verdict(False, path, "value", "num", "num", f"{a} vs {b}")
+        if self.exact and (isinstance(a, int) or isinstance(b, int)):
+            # int vs integral float: compare exactly (2**60+1 is not 2**60 just because a double can't tell)
+            i, f = (a, b) if isinstance(a, int) else (b, a)
+            if isinstance(f, float) and math.isfinite(f) and f == int(f):
+                if i == int(f):
+                    return Verdict(True)
+                return Verdict(False, path, "value", "num", "num", f"{a!r} vs {b!r}")
         fa, fb = _to_float(a), _to_float(b)
         if fa is None or fb is None:  # huge ints that don't fit a double
             return Verdict(True) if a == b else Verdict(False, path, "value", "num", "num", f"{a} vs {b}")
@@ -308,13 +314,9 @@ class Predicate:
 
     def _cmp_list(self, a: list, b: list, path: str, stats: Stats | None) -> Verdict:
         if any(p.fullmatch(path) for p in self.unordered):
-            ea = sorted(canonical_key(encode(x)) for x in a)
-            eb = sorted(canonical_key(encode(x)) for x in b)
-            if ea == eb:
-                return Verdict(True)
             if len(a) != len(b):
                 return Verdict(False, path, "length", "list", "list", f"len {len(a)} vs {len(b)} (unordered)")
-            return Verdict(False, path, "value", "list", "list", "multiset contents differ")
+            return self._cmp_multiset(a, b, path, "list")
         worst = 0
         for i in range(min(len(a), len(b))):
             v = self.compare(a[i], b[i], stats, f"{path}[{i}]")
@@ -326,6 +328,23 @@ class Predicate:
         if len(a) != len(b):
             return Verdict(False, path, "length", "list", "list", f"len {len(a)} vs {len(b)}")
         return Verdict(True, max_ulp=worst)
+
+    def _cmp_multiset(self, a: list, b: list, path: str, k: str) -> Verdict:
+        """Order-free match using this predicate's own element rules (tolerance, NaN, int/float)."""
+        if len(a) != len(b):
+            return Verdict(False, path, "length", k, k, f"size {len(a)} vs {len(b)}")
+        if len(a) > 2000:  # quadratic matching is too slow; exact canonical comparison instead
+            same = sorted(canonical_key(encode(x)) for x in a) == sorted(canonical_key(encode(x)) for x in b)
+            return Verdict(True) if same else Verdict(False, path, "value", k, k, f"{k} contents differ")
+        unmatched = list(range(len(b)))
+        for x in a:
+            for j in unmatched:
+                if self.compare(x, b[j], None, path).equal:
+                    unmatched.remove(j)
+                    break
+            else:
+                return Verdict(False, path, "value", k, k, f"{_short(x)} has no counterpart on side B")
+        return Verdict(True)
 
     def _is_permutation(self, a: list, b: list) -> bool:
         try:
@@ -351,6 +370,22 @@ class Predicate:
                 return v
             worst = max(worst, v.max_ulp)
         return Verdict(True, max_ulp=worst)
+
+
+def _items(v: Any) -> list:
+    if isinstance(v, Tagged):
+        from .codec import decode
+
+        return [decode(x) for x in v.payload]
+    return list(v)
+
+
+def _pairs(v: Any) -> list:
+    from .codec import decode
+
+    if isinstance(v, Tagged):
+        return [[decode(k), decode(x)] for k, x in v.payload]
+    return [[k, x] for k, x in v.items()]
 
 
 def _okind(o: dict) -> str:

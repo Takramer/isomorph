@@ -112,3 +112,62 @@ def test_attack_outcomes_are_engine_written(tmp_path):
     r = _run(["attack", os.path.join(TA, "rsi.json"), "--attacks", str(atk), "--out", str(tmp_path / "o"), "--no-map"])
     rec = json.loads(r.stdout.splitlines()[0])
     assert rec["outcome"] == "split" and rec["right_reason"] is True
+
+
+# ---- regressions from the independent code review ------------------------------------------
+
+def test_review_private_state_objects_are_not_vacuously_equal():
+    class Money:
+        def __init__(self, c):
+            self._cents = c
+
+    a, b = codec.decode(codec.encode(Money(100))), codec.decode(codec.encode(Money(999)))
+    assert not Predicate({}).compare(a, b).equal
+
+
+def test_review_int_vs_integral_float_exact():
+    p = Predicate({})
+    assert p.compare(2**60, float(2**60)).equal
+    assert not p.compare(2**60 + 1, float(2**60)).equal
+
+
+def test_review_sets_and_unordered_use_numeric_rules():
+    assert Predicate({}).compare(frozenset({1.0, 2.0}), frozenset({1, 2})).equal
+    assert Predicate({"unordered": ["$"]}).compare([2.0, 1.0], [1, 2]).equal
+    tagged = codec.decode({"$set": [[1], [2]]})
+    assert Predicate({}).compare(tagged, codec.decode({"$set": [[2], [1]]})).equal
+
+
+def test_review_both_timeout_is_not_agreement():
+    t = {"status": "timeout"}
+    assert not Predicate({}).compare_outcomes(t, dict(t)).equal
+
+
+def test_review_string_domain_default_matches_generation():
+    s = {"type": "str", "alphabet": "ab"}
+    n = schema.domain_size(s, cap=10**9)
+    assert n is None or n == sum(2**k for k in range(0, schema.STR_MAX_LEN + 1))
+
+
+def test_review_dates_canonical():
+    import datetime as dt
+
+    v = codec.encode(dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc))
+    assert v == {"$date": "2020-01-01T00:00:00.000Z"}
+
+
+def test_review_one_sided_hang_and_vacuous_and_untriaged(tmp_path):
+    (tmp_path / "a.py").write_text("def f(x):\n    while x == 2:\n        pass\n    return x\n\ndef bad(x):\n    raise TypeError('no')\n")
+    (tmp_path / "b.mjs").write_text("export const f = (x) => x;\nexport const bad = (x) => { throw new TypeError('no'); };\n")
+    spec = {"a": {"module": "a.py"}, "b": {"module": "b.mjs"}, "timeout_ms": 400,
+            "input": {"type": "int", "min": 0, "max": 5}}
+    (tmp_path / "hang.json").write_text(json.dumps({**spec, "pair": "hang", "a": {"module": "a.py", "export": "f"},
+                                                    "b": {"module": "b.mjs", "export": "f"}}))
+    (tmp_path / "vac.json").write_text(json.dumps({**spec, "pair": "vac", "a": {"module": "a.py", "export": "bad"},
+                                                   "b": {"module": "b.mjs", "export": "bad"}}))
+    out = tmp_path / "o"
+    _run(["run", str(tmp_path / "hang.json"), str(tmp_path / "vac.json"), "--cases", "50", "--out", str(out), "--seed", "r"])
+    rep = {p["pair"]: p for p in json.loads((out / "report.json").read_text())["pairs"]}
+    assert rep["vac"]["verdict"] == "UNVERIFIABLE"
+    assert rep["hang"]["verdict"] != "DIVERGENCE"
+    assert any(u["diff_class"] == "timeout" for u in rep["hang"]["unverifiable_findings"])

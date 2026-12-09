@@ -8,7 +8,8 @@ double.
 
 Tags (a dict with exactly one "$"-prefixed key):
 
-  {"$float": "nan" | "inf" | "-inf" | "-0"}
+  {"$float": "nan" | "inf" | "-inf" | "-0" | "<digits>"}  (digits: a JS Number past 2^53,
+                                which is a double, not an exact integer)
   {"$int": "<decimal>"}         Python int outside +-2**53 (JS: Number, lossy)
   {"$bigint": "<decimal>"}      JS BigInt (Python: int)
   {"$undefined": 1}             JS undefined
@@ -16,7 +17,7 @@ Tags (a dict with exactly one "$"-prefixed key):
   {"$tuple": [...]}             Python tuple (JS: array)
   {"$set": [...]}               set / Set (items sorted by canonical key)
   {"$map": [[k, v], ...]}       dict with non-str keys / JS Map
-  {"$date": "<iso8601>"}        datetime / Date
+  {"$date": "<iso8601>"}        datetime / Date, as UTC "....sssZ" (naive datetimes are UTC)
   {"$error": {"type", "message"}}  raised exception / thrown error
   {"$object": {"class", "fields"}} class instance (public fields)
   {"$repr": "<text>"}           anything else (functions, cycles, depth cap)
@@ -31,6 +32,9 @@ from __future__ import annotations
 
 import base64
 import datetime as _dt
+import decimal
+import enum
+import fractions
 import json
 import math
 from typing import Any
@@ -113,8 +117,16 @@ def encode(v: Any, _depth: int = 0, _seen: set | None = None) -> Any:
         return {v.tag: v.payload}
     if isinstance(v, (bytes, bytearray, memoryview)):
         return {"$bytes": base64.b64encode(bytes(v)).decode("ascii")}
-    if isinstance(v, (_dt.datetime, _dt.date)):
+    if isinstance(v, _dt.datetime):
+        return {"$date": _iso_utc(v)}
+    if isinstance(v, _dt.date):
         return {"$date": v.isoformat()}
+    if isinstance(v, enum.Enum):
+        return encode(v.value, _depth + 1, _seen)  # ports model enums as their plain values
+    if isinstance(v, fractions.Fraction):
+        return {"$object": {"class": "Fraction", "fields": {"numerator": encode(v.numerator), "denominator": encode(v.denominator)}}}
+    if isinstance(v, decimal.Decimal):
+        return {"$repr": str(v)}
 
     _seen = _seen if _seen is not None else set()
     if id(v) in _seen:
@@ -144,15 +156,28 @@ def encode(v: Any, _depth: int = 0, _seen: set | None = None) -> Any:
                 return encode(v.tolist(), d, _seen)
             except Exception:
                 pass
-        if hasattr(v, "__dict__") and not callable(v):
-            fields = {k: x for k, x in vars(v).items() if not k.startswith("_")}
-            return {"$object": {"class": type(v).__name__, "fields": encode(fields, d, _seen)}}
-        if hasattr(v, "__slots__") and not callable(v):
-            fields = {k: getattr(v, k) for k in v.__slots__ if not k.startswith("_") and hasattr(v, k)}
+        if (hasattr(v, "__dict__") or hasattr(v, "__slots__")) and not callable(v):
+            raw = dict(vars(v)) if hasattr(v, "__dict__") else {}
+            for k in getattr(type(v), "__slots__", ()) or ():
+                if hasattr(v, k):
+                    raw[k] = getattr(v, k)
+            fields = {k: x for k, x in raw.items() if not k.startswith("_")}
+            if not fields:  # only private state: comparing {} == {} would hide every difference
+                fields = {k: x for k, x in raw.items() if not k.startswith("__")}
+            if not fields:
+                return {"$repr": _short_repr(v)}
             return {"$object": {"class": type(v).__name__, "fields": encode(fields, d, _seen)}}
         return {"$repr": _short_repr(v)}
     finally:
         _seen.discard(id(v))
+
+
+def _iso_utc(v: _dt.datetime) -> str:
+    """One canonical form for an instant, matching JS Date#toISOString (naive = UTC; workers run TZ=UTC)."""
+    if v.tzinfo is not None:
+        v = v.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+    spec = "milliseconds" if v.microsecond % 1000 == 0 else "microseconds"
+    return v.isoformat(timespec=spec) + "Z"
 
 
 def _short_repr(v: Any) -> str:
@@ -178,7 +203,7 @@ def decode(v: Any) -> Any:
         (k, p), = v.items()
         if k.startswith("$"):
             if k == "$float":
-                return _FLOATS[p]
+                return _FLOATS[p] if p in _FLOATS else float(p)  # JS integral Numbers past 2^53
             if k in ("$int", "$bigint"):
                 return int(p)
             if k == "$undefined":
@@ -257,5 +282,9 @@ def _pretty(v: Any) -> str:
     if isinstance(v, dict):
         return "{" + ", ".join(f"{_pretty(k)}: {_pretty(x)}" for k, x in v.items()) + "}"
     if isinstance(v, str):
+        try:
+            v.encode("utf-8")
+        except UnicodeEncodeError:  # lone surrogate (a split UTF-16 pair): show it escaped
+            return json.dumps(v, ensure_ascii=True)
         return json.dumps(v, ensure_ascii=False)
     return repr(v)

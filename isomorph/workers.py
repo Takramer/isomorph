@@ -109,7 +109,7 @@ class Worker:
     def _cmd(self) -> list[str]:
         if self.lang == "python":
             exe = self.side.get("python") or sys.executable or "python3"
-            cmd = [exe, "-I", "-B", PY_WORKER]
+            cmd = [exe, "-s", "-B", PY_WORKER]  # not -I: it implies -E, which would drop PYTHONHASHSEED
         elif self.lang == "node":
             exe = self.side.get("node") or shutil.which("node") or "node"
             cmd = [exe, f"--max-old-space-size={self.mem_mb}", "--stack-size=984"]
@@ -244,10 +244,9 @@ class Worker:
         deadline = t0 + timeout
         while True:
             remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                return None
             try:
-                line = self._q.get(timeout=remaining)
+                # a reply that already arrived counts even if we were busy waiting on the other side
+                line = self._q.get_nowait() if remaining <= 0 else self._q.get(timeout=remaining)
             except queue.Empty:
                 return None
             if line is None:

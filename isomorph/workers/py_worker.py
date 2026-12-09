@@ -21,15 +21,33 @@ _spec.loader.exec_module(codec)
 
 
 def _deny_network():
+    import _socket
     import socket
+    import subprocess
 
     def deny(*a, **k):
         raise OSError("isomorph sandbox: network access is disabled")
 
+    def no_spawn(*a, **k):
+        raise OSError("isomorph sandbox: process spawning is disabled")
+
+    class _DenySocket(_socket.socket):  # the C-level type: covers `import _socket` too
+        connect = connect_ex = bind = sendto = deny
+
+    _socket.socket = _DenySocket
     socket.socket.connect = deny  # type: ignore[assignment]
     socket.socket.connect_ex = deny  # type: ignore[assignment]
+    socket.socket.bind = deny  # type: ignore[assignment]
+    socket.socket.sendto = deny  # type: ignore[assignment]
     socket.create_connection = deny  # type: ignore[assignment]
     socket.getaddrinfo = deny  # type: ignore[assignment]
+    _socket.getaddrinfo = deny
+    subprocess.Popen.__init__ = no_spawn  # type: ignore[method-assign]
+    os.system = no_spawn
+    os.popen = no_spawn
+    for name in ("fork", "forkpty", "posix_spawn", "posix_spawnp", "execv", "execve", "execvp", "execvpe"):
+        if hasattr(os, name):
+            setattr(os, name, no_spawn)
 
 
 def _pin_random(seed):

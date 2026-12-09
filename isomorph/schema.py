@@ -43,6 +43,7 @@ STR_EDGES = ["", " ", "a", "A", "0", "10", "9", "-1", "1e3", " 12 ", "0x10", "Na
 DEFAULT_ALPHABET = "ab AZ09-_.é😀"
 
 _DEFAULT_LIST_MAX = 12
+STR_MAX_LEN = 16  # one default for generate / conforms / domain_size / enumerate_all
 
 
 class SchemaError(ValueError):
@@ -131,7 +132,7 @@ def _alphabet(s: dict) -> str:
 
 
 def _str_ok(s: dict, x: str) -> bool:
-    lo, hi = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", 16)})
+    lo, hi = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", STR_MAX_LEN)})
     if not lo <= len(x) <= hi:
         return False
     if s.get("alphabet") and any(c not in s["alphabet"] for c in x):
@@ -177,7 +178,7 @@ def edges(s: dict) -> list:
         return list(s["values"])
     if t == "str":
         out = [x for x in STR_EDGES + s.get("edges", []) if _str_ok(s, x)]
-        lo, _ = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", 16)})
+        lo, _ = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", STR_MAX_LEN)})
         if lo > 0:
             a = _alphabet(s)
             out.append(a[0] * lo)
@@ -238,7 +239,7 @@ def generate(s: dict, rng: Rng, size: int = 10, edge_p: float = 0.25) -> Any:
     if t == "enum":
         return rng.choice(s["values"])
     if t == "str":
-        lo, hi = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", 16)})
+        lo, hi = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", STR_MAX_LEN)})
         n = rng.randint(lo, max(lo, min(hi, lo + size)))
         a = _alphabet(s)
         return "".join(rng.choice(a) for _ in range(n))
@@ -326,7 +327,7 @@ def domain_size(s: dict, cap: int = 10**7) -> int | None:
         if "alphabet" not in s:
             return None
         a = len(s["alphabet"])
-        lo, hi = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", 4)})
+        lo, hi = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", STR_MAX_LEN)})
         n = sum(a**k for k in range(lo, hi + 1))
         return n if n <= cap else None
     if t == "nullable":
@@ -379,7 +380,7 @@ def enumerate_all(s: dict) -> Iterator[Any]:
     elif t == "float":
         yield from (float(x) for x in s["values"])
     elif t == "str":
-        lo, hi = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", 4)})
+        lo, hi = _len_bounds({"min_len": s.get("min_len", 0), "max_len": s.get("max_len", STR_MAX_LEN)})
         for k in range(lo, hi + 1):
             for combo in itertools.product(s["alphabet"], repeat=k):
                 yield "".join(combo)
