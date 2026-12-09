@@ -371,7 +371,7 @@ def render_md(report: dict, pairs: list[dict]) -> str:
             L.append("")
         lg = pj["ledger"]
         if lg["by_origin"]:
-            parts = [f"{k}: {v['cases']:,} cases, {v["confirmed_sigs_hit"]} root cause{"s" * (v["confirmed_sigs_hit"] != 1)} hit "
+            parts = [f"{k}: {v['cases']:,} cases, {v['confirmed_sigs_hit']} root cause{'s' * (v['confirmed_sigs_hit'] != 1)} hit "
                      f"({v['only_this_origin']} only by {k})" for k, v in lg["by_origin"].items()]
             L.append("**Ledger:** " + "; ".join(parts) + "\n")
 
