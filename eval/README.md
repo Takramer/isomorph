@@ -106,7 +106,7 @@ behavioral + 4 equivalent mutants, 5 baselines. Full documents in
 |---|---|---|---|---|---|---|
 | small | 200 | 18/20 = 90% | 0 / 9 | 100% | 47 | ~17 s |
 | default | 2000 | 19/20 = 95% | 0 / 9 | 100% | 47 | ~51 s |
-| deep | 20000 | re-measuring after the ramp fix | | | | |
+| deep | 20000 | 19/20 = 95% | 0 / 9 | 100% | 47 | ~290 s |
 
 Gate 2 targets: recall ≥ 85% (met at every budget), ≥ 90% of reports
 actionable (0 false positives; every detection is a shrunk, fresh-worker

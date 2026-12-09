@@ -1,7 +1,7 @@
 {
  "benchmark": "isomorph seeded-mutation suite (Gate 2)",
  "engine_version": "0.2.0",
- "engine_sha": "c8e11657cf8f829c",
+ "engine_sha": "4904ce9fb4935920",
  "budget": "deep",
  "cases_per_fuzz": 20000,
  "seed": "isomorph-eval",
@@ -14,16 +14,15 @@
  ],
  "totals": {
   "behavioral": 20,
-  "detected": 18,
-  "recall": 0.9,
+  "detected": 19,
+  "recall": 0.95,
   "equivalent": 4,
   "baselines": 5,
   "false_positives": 0,
   "false_positive_variants": [],
   "precision": 1.0,
   "missed": [
-   "semver/leading-zero-major",
-   "slug/utf16-length-limit"
+   "semver/leading-zero-major"
   ],
   "unattributed_findings": 0,
   "errors": 0,
@@ -811,18 +810,22 @@
      "status": "confirmed",
      "diff_class": "value",
      "path": "$.tax",
-     "first_case": 1895,
+     "first_case": 5298,
      "first_origin": "random",
      "shrunk_input": {
       "lines": [
        [
-        -9,
-        5
+        127,
+        26
+       ],
+       [
+        -418,
+        28
        ]
       ],
       "tax_bps": 2500,
-      "discount_pct": 42,
-      "payers": 6
+      "discount_pct": 0,
+      "payers": 7
      },
      "baseline_replay": "agrees"
     }
@@ -974,16 +977,16 @@
      "status": "confirmed",
      "diff_class": "nan-vs-num",
      "path": "$",
-     "first_case": 10482,
+     "first_case": 15999,
      "first_origin": "mutation",
      "shrunk_input": {
       "xs": [
+       {
+        "$float": "-inf"
+       },
        -70282.0,
        {
         "$float": "inf"
-       },
-       {
-        "$float": "-inf"
        }
       ],
       "p": 99.0
@@ -1457,49 +1460,70 @@
    "kind": "behavioral",
    "side": "b",
    "description": "Title limit measured in UTF-16 code units (title.length), so astral characters count twice.",
-   "confirmed": 0,
+   "confirmed": 1,
    "unverifiable": 0,
-   "findings": [],
+   "findings": [
+    {
+     "sig": "1bfe41cdd469",
+     "status": "confirmed",
+     "diff_class": "val-vs-err",
+     "path": "$",
+     "first_case": 14478,
+     "first_origin": "random",
+     "shrunk_input": {
+      "title": " e.0.\u0130\ud83d\ude00\u0301 -0-\u00f1\u0301\u216b\u00e9\ud83d\ude00\ud83d\ude00",
+      "max_len": 2
+     },
+     "baseline_replay": "agrees"
+    }
+   ],
    "probe_ok": true,
    "enumerations": {},
    "fuzz_cases": 20000,
-   "engine_verdict": "NO DIVERGENCE FOUND",
-   "outcome": "MISSED"
+   "engine_verdict": "DIVERGENCE",
+   "outcome": "DETECTED",
+   "first_detection": {
+    "cases": 14479,
+    "origin": "random",
+    "diff_class": "val-vs-err",
+    "path": "$",
+    "sig": "1bfe41cdd469"
+   }
   }
  ],
  "timing": {
-  "wall_seconds_total": 269.643,
+  "wall_seconds_total": 292.424,
   "per_variant_seconds": {
-   "lru/baseline": 12.036,
-   "lru/get-no-refresh": 13.613,
-   "lru/get-single-lookup": 11.568,
-   "lru/miss-returns-undefined": 13.196,
-   "lru/put-update-keeps-position": 13.368,
-   "lru/resize-state-before-validate": 12.469,
-   "money/baseline": 10.315,
-   "money/divmod-unrolled": 10.068,
-   "money/half-up-rounding": 10.411,
-   "money/js-remainder-sign": 10.364,
-   "money/leftover-cents-to-last": 10.676,
-   "money/odd-check-negative": 10.863,
-   "percentile/baseline": 9.14,
-   "percentile/clamp-as-ternary": 9.347,
-   "percentile/default-sort": 11.576,
-   "percentile/nan-data-unchecked": 10.468,
-   "percentile/nan-p-accepted": 9.935,
-   "percentile/sorts-input-in-place": 10.462,
-   "semver/baseline": 5.805,
-   "semver/build-metadata-rejected": 5.832,
-   "semver/core-compare-via-sign": 5.669,
+   "lru/baseline": 10.037,
+   "lru/get-no-refresh": 11.423,
+   "lru/get-single-lookup": 11.532,
+   "lru/miss-returns-undefined": 12.966,
+   "lru/put-update-keeps-position": 13.83,
+   "lru/resize-state-before-validate": 12.971,
+   "money/baseline": 9.452,
+   "money/divmod-unrolled": 11.177,
+   "money/half-up-rounding": 13.269,
+   "money/js-remainder-sign": 13.308,
+   "money/leftover-cents-to-last": 13.082,
+   "money/odd-check-negative": 12.637,
+   "percentile/baseline": 11.268,
+   "percentile/clamp-as-ternary": 10.386,
+   "percentile/default-sort": 13.957,
+   "percentile/nan-data-unchecked": 12.077,
+   "percentile/nan-p-accepted": 10.55,
+   "percentile/sorts-input-in-place": 11.274,
+   "semver/baseline": 6.03,
+   "semver/build-metadata-rejected": 6.54,
+   "semver/core-compare-via-sign": 5.756,
    "semver/leading-zero-major": 6.106,
-   "semver/prerelease-numeric-as-string": 6.285,
-   "semver/release-below-prerelease": 6.11,
-   "slug/baseline": 5.811,
-   "slug/combining-marks-kept": 6.241,
-   "slug/separator-regex-not-global": 6.209,
-   "slug/truncate-keeps-dash": 5.956,
-   "slug/utf16-length-limit": 5.924
+   "semver/prerelease-numeric-as-string": 6.77,
+   "semver/release-below-prerelease": 6.597,
+   "slug/baseline": 6.457,
+   "slug/combining-marks-kept": 6.752,
+   "slug/separator-regex-not-global": 7.075,
+   "slug/truncate-keeps-dash": 7.437,
+   "slug/utf16-length-limit": 7.517
   },
-  "generated_at": "2026-12-09T07:37:20Z"
+  "generated_at": "2026-12-09T07:44:25Z"
  }
 }

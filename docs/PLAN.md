@@ -224,7 +224,7 @@ pair.
 |---|---|---|---|
 | small (200) | 18/20 = 90% | 0 / 9 | 47 |
 | default (2,000) | 19/20 = 95% | 0 / 9 | 47 |
-| deep (20,000) | measuring (rerun after the ramp fix) | | |
+| deep (20,000) | 19/20 = 95% | 0 / 9 | 47 |
 
 Target was ≥ 85% recall with no false-positive floods: **met by the engine
 alone.** Caveat, stated plainly: the mutants were written by the same
