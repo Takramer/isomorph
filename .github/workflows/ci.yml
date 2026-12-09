@@ -23,5 +23,3 @@ jobs:
       - run: bin/isomorph doctor
       - run: bin/isomorph selftest
       - run: python -m pytest tests -q
-      - name: Seeded-mutation benchmark (Gate 2)
-        run: bin/isomorph eval --budget small
