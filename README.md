@@ -103,7 +103,7 @@ Steps 1–3 and 5's hypotheses are Claude's reasoning. Everything that runs code
 
 - **Deterministic logic:** parsers, calculators, validators, encoders, indicator math, pricing and tax rules, and classes driven by method calls. Concurrency, network services and UI get `UNVERIFIABLE`, not a guess.
 - **Languages:** Python, JavaScript, and TypeScript (run directly on Node 22.6+; `.tsx` must be built first).
-- **Local only:** your code never leaves your machine. Workers run in a scratch folder with no network.
+- **Local only:** your code never leaves your machine. Workers run in a scratch folder. Network access is cut off by the kernel on Linux where it allows, and only stubbed elsewhere, so [compare code you do not trust in a container](docs/INSTALL.md#sandboxing-read-this).
 
 ## Repo layout
 
