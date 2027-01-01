@@ -1,0 +1,16 @@
+{
+  "name": "isomorph",
+  "description": "isomorph: finds the input where two versions of the same logic disagree.",
+  "owner": {
+    "name": "Thomas Kramer",
+    "url": "https://github.com/Takramer"
+  },
+  "plugins": [
+    {
+      "name": "isomorph",
+      "source": "./",
+      "description": "Checks whether two versions of the same logic behave alike, and returns the smallest input where they don't.",
+      "license": "MIT"
+    }
+  ]
+}

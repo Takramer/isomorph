@@ -20,14 +20,26 @@ does every execution. There is no server, no account, no telemetry.
 
 ## Install
 
-### Option A — load the plugin (recommended)
+### Option A — install the plugin (recommended)
 
-```bash
-git clone https://github.com/Takramer/isomorph.git
-claude --plugin-dir ./isomorph
+Inside Claude Code:
+
+```
+/plugin install isomorph --marketplace Takramer/isomorph
 ```
 
-`/isomorph` should now appear in the command list for that session.
+On a version before 2.1.275, use two commands, one at a time:
+
+```
+/plugin marketplace add Takramer/isomorph
+```
+
+```
+/plugin install isomorph@isomorph
+```
+
+To try it for one session without installing, clone the repo and run
+`claude --plugin-dir ./isomorph`.
 
 ### Option B — vendor into one project
 
@@ -41,9 +53,11 @@ claude --plugin-dir your-project/.claude/isomorph
 
 ### Check the install
 
+From a clone of the repo:
+
 ```bash
-isomorph/bin/isomorph doctor     # runtimes + sandbox level (network namespace or stubs)
-isomorph/bin/isomorph selftest   # codec round-trip through real Python and Node workers
+bin/isomorph doctor     # runtimes + sandbox level (network namespace or stubs)
+bin/isomorph selftest   # codec round-trip through real Python and Node workers
 ```
 
 ## Setup per comparison
