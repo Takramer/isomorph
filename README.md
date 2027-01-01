@@ -39,11 +39,13 @@ That example is a small indicator library and its JS port. The engine found all 
 
 ## Use it from Claude Code
 
-```bash
-claude --plugin-dir ./isomorph
+Install it from inside Claude Code:
+
+```
+/plugin install isomorph --marketplace Takramer/isomorph
 ```
 
-Then, inside the session:
+Then run it:
 
 ```
 /isomorph path/to/implA path/to/implB
